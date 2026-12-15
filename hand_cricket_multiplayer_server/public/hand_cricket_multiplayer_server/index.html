@@ -1,0 +1,2424 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hand Cricket 3D — 4v4 &amp; 1v1 Multiplayer Arena</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at 50% 0%, #172554 0%, #0b1120 55%, #060a14 100%);
+      color: #f8fafc;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+    .tabular { font-variant-numeric: tabular-nums; }
+    .glass {
+      background: rgba(15, 23, 42, 0.8);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+    }
+    .finger-btn {
+      transition: transform 0.12s ease, box-shadow 0.15s ease, background 0.15s ease;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .finger-btn:hover:not(:disabled) {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 20px -4px rgba(16, 185, 129, 0.35);
+    }
+    .finger-btn:active:not(:disabled) {
+      transform: translateY(1px) scale(0.97);
+    }
+    .finger-btn:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+    }
+    @keyframes coinSpin {
+      0% { transform: rotateY(0deg) scale(1); }
+      50% { transform: rotateY(900deg) scale(1.18); }
+      100% { transform: rotateY(1800deg) scale(1); }
+    }
+    .coin-spinning {
+      animation: coinSpin 1.1s cubic-bezier(0.22, 0.61, 0.36, 1) forwards;
+    }
+    .toast-enter {
+      animation: toastPop 0.25s ease-out forwards;
+    }
+    @keyframes toastPop {
+      from { opacity: 0; transform: translate(-50%, 12px); }
+      to { opacity: 1; transform: translate(-50%, 0); }
+    }
+    @keyframes outcomePop {
+      0% { opacity: 0; transform: scale(0.65); }
+      65% { opacity: 1; transform: scale(1.08); }
+      100% { opacity: 1; transform: scale(1); }
+    }
+    .outcome-pop {
+      animation: outcomePop 0.24s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-emerald-500/30">
+  <!-- Top Navigation Bar -->
+  <header class="sticky top-0 z-30 glass border-b border-slate-800/80">
+    <div class="max-w-5xl mx-auto px-3 sm:px-5 h-14 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-emerald-400 to-teal-600 flex items-center justify-center font-black text-slate-950 text-sm shadow-lg shadow-emerald-500/20 shrink-0">
+          HC
+        </div>
+        <div class="truncate">
+          <h1 class="text-sm sm:text-base font-extrabold tracking-tight text-white leading-tight truncate">
+            Hand Cricket <span class="text-emerald-400">3D</span>
+          </h1>
+          <p id="headerSubtitle" class="text-[11px] text-slate-400 leading-none hidden sm:block">
+            4v4 &amp; 1v1 &bull; 3D Stadium &bull; Friends &amp; Rooms
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <button id="btnProfile" type="button" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/35 transition">
+          <span id="headerAvatarDot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+          <span id="headerPlayerId" class="max-w-[96px] truncate">Create ID</span>
+        </button>
+        <button id="btnFriends" type="button" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-700 transition">
+          <span>Friends</span>
+          <span id="friendsCountBadge" class="px-1.5 py-0.5 rounded-md bg-sky-500/20 text-sky-300 text-[10px] font-extrabold tabular">0</span>
+        </button>
+        <button id="btnScorecard" type="button" class="hidden px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+          Scorecard
+        </button>
+        <button id="btnRules" type="button" class="hidden sm:inline-flex px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+          Rules
+        </button>
+        <button id="btnMute" type="button" aria-label="Toggle sound" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-emerald-400 border border-slate-700 transition">
+          SFX: On
+        </button>
+        <button id="btnLobbyHome" type="button" class="hidden px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 transition">
+          Exit
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-5xl mx-auto px-3 sm:px-5 py-4 sm:py-6">
+    <!-- ==================== VIEW 1: LOBBY / SERVER SETUP ==================== -->
+    <section id="viewLobby" class="space-y-5">
+      <!-- Hero & Player Profile Strip -->
+      <div class="glass rounded-2xl p-5 sm:p-6 relative overflow-hidden">
+        <div class="absolute -top-16 -right-16 w-56 h-56 rounded-full bg-emerald-500/10 blur-3xl pointer-events-none"></div>
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 relative z-10">
+          <div>
+            <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-semibold mb-2">
+              <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+              3D Stadium &amp; Articulated Hands
+            </div>
+            <h2 class="text-2xl sm:text-3xl font-black tracking-tight text-white">
+              Fingers 1&ndash;6. Out on Match. <span class="text-amber-400">Play 4v4 or 1v1.</span>
+            </h2>
+            <p class="text-sm text-slate-300 mt-1.5 max-w-2xl">
+              Create your Player ID, add friends to team up on the same squad or battle 1v1, flip for the toss, and play inside a live 3D floodlit cricket stadium.
+            </p>
+            <div class="flex flex-wrap items-center gap-2 mt-3">
+              <button id="btnHeroProfile" type="button" class="px-3.5 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 text-xs font-bold transition">
+                Edit Player ID
+              </button>
+              <button id="btnHeroFriends" type="button" class="px-3.5 py-1.5 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sky-200 text-xs font-bold transition">
+                Add / Invite Friends
+              </button>
+              <button id="btnHeroRules" type="button" class="sm:hidden px-3 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-slate-300 text-xs font-semibold">
+                Rules
+              </button>
+            </div>
+          </div>
+          <div id="careerStatsPill" class="flex items-center gap-4 bg-slate-900/80 border border-slate-800 rounded-xl px-4 py-3 shrink-0 self-start md:self-center">
+            <div class="text-center">
+              <div id="statMatches" class="text-lg font-extrabold text-white tabular">0</div>
+              <div class="text-[11px] text-slate-400 uppercase tracking-wider">Played</div>
+            </div>
+            <div class="w-px h-7 bg-slate-800"></div>
+            <div class="text-center">
+              <div id="statWins" class="text-lg font-extrabold text-emerald-400 tabular">0</div>
+              <div class="text-[11px] text-slate-400 uppercase tracking-wider">Wins</div>
+            </div>
+            <div class="w-px h-7 bg-slate-800"></div>
+            <div class="text-center">
+              <div id="statHighScore" class="text-lg font-extrabold text-amber-400 tabular">0</div>
+              <div class="text-[11px] text-slate-400 uppercase tracking-wider">Best</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Format & Mode Selector -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div class="glass rounded-xl p-3 flex items-center justify-between gap-2">
+          <div>
+            <div class="text-xs font-bold text-white">Match Format</div>
+            <div id="formatDesc" class="text-[11px] text-slate-400">4 players/team &bull; 8 overs &bull; 2 ov/bowler</div>
+          </div>
+          <div class="flex bg-slate-950 p-1 rounded-lg border border-slate-800 shrink-0">
+            <button id="btnFormat4v4" type="button" class="px-3 py-1.5 rounded-md text-xs font-extrabold bg-emerald-500 text-slate-950 transition">
+              4v4 Team
+            </button>
+            <button id="btnFormat1v1" type="button" class="px-3 py-1.5 rounded-md text-xs font-extrabold text-slate-400 hover:text-white transition">
+              1v1 Duel
+            </button>
+          </div>
+        </div>
+
+        <div class="glass rounded-xl p-3 flex items-center justify-between gap-2">
+          <div>
+            <div class="text-xs font-bold text-white">Your Player ID</div>
+            <div id="lobbyProfileTag" class="text-xs font-mono text-emerald-400 font-bold">Not set yet</div>
+          </div>
+          <button id="btnCopyMyId" type="button" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold border border-slate-700 transition">
+            Copy ID
+          </button>
+        </div>
+      </div>
+
+      <!-- Mode Selector Tabs -->
+      <div class="grid grid-cols-3 gap-2 sm:gap-3">
+        <button id="tabSolo" type="button" class="mode-tab px-3 py-3 rounded-xl font-bold text-xs sm:text-sm border transition text-left bg-emerald-500/20 border-emerald-400/60 text-white shadow-lg shadow-emerald-950/40">
+          <div class="text-emerald-300 text-[11px] uppercase tracking-wider font-semibold">Instant Match</div>
+          <div class="mt-0.5">Solo vs AI</div>
+        </button>
+        <button id="tabCreateServer" type="button" class="mode-tab px-3 py-3 rounded-xl font-bold text-xs sm:text-sm border transition text-left bg-slate-900/70 border-slate-800 text-slate-300 hover:border-slate-600">
+          <div class="text-amber-400 text-[11px] uppercase tracking-wider font-semibold">Host Friends</div>
+          <div class="mt-0.5">Create Server</div>
+        </button>
+        <button id="tabJoinServer" type="button" class="mode-tab px-3 py-3 rounded-xl font-bold text-xs sm:text-sm border transition text-left bg-slate-900/70 border-slate-800 text-slate-300 hover:border-slate-600">
+          <div class="text-sky-400 text-[11px] uppercase tracking-wider font-semibold">Room Code</div>
+          <div class="mt-0.5">Join Server</div>
+        </button>
+      </div>
+
+      <!-- Server Panel (shown for Create / Join Server) -->
+      <div id="serverPanel" class="hidden glass rounded-2xl p-4 sm:p-5 space-y-4">
+        <div id="createServerBox" class="space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h3 class="text-base font-bold text-white">Friend Room Lobby</h3>
+              <p class="text-xs text-slate-400 mt-0.5">
+                Invite friends to your team or as opponents. Runs Pass &amp; Play locally here, and syncs live over WebSockets when deployed with the server kit.
+              </p>
+            </div>
+            <div class="flex items-center gap-2">
+              <div class="px-3.5 py-2 rounded-xl bg-slate-950 border border-emerald-500/40 font-mono text-base font-extrabold tracking-widest text-emerald-400" id="generatedRoomCode">
+                HC-4821
+              </div>
+              <button id="btnCopyRoom" type="button" class="px-3 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold transition">
+                Copy
+              </button>
+              <button id="btnNewRoomCode" type="button" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700 transition">
+                New
+              </button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+            <label class="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-900/80 border border-slate-800 cursor-pointer">
+              <div>
+                <div class="text-sm font-semibold text-white">Opponent Control</div>
+                <div class="text-xs text-slate-400">Friends (Hidden Pass &amp; Play) vs AI</div>
+              </div>
+              <select id="selectOpponentMode" class="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-white focus:outline-none focus:border-emerald-400">
+                <option value="pvp">Friends (Pass &amp; Play)</option>
+                <option value="ai">AI Bot Squad</option>
+              </select>
+            </label>
+            <div class="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-900/80 border border-slate-800">
+              <div>
+                <div class="text-sm font-semibold text-white">Same-Team Co-op</div>
+                <div class="text-xs text-slate-400">Slot friends into Team 1 from Friends List</div>
+              </div>
+              <button id="btnOpenFriendsFromRoom" type="button" class="px-3 py-1.5 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sky-300 text-xs font-bold transition shrink-0">
+                Invite
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div id="joinServerBox" class="hidden space-y-3">
+          <div>
+            <h3 class="text-base font-bold text-white">Join a Friend's Room</h3>
+            <p class="text-xs text-slate-400 mt-0.5">
+              Enter a room code (e.g. <span class="font-mono text-sky-300">HC-4821</span>) and choose whether to join their same team or oppose them.
+            </p>
+          </div>
+          <div class="flex flex-col sm:flex-row gap-2.5">
+            <input id="inputJoinCode" type="text" maxlength="10" placeholder="Enter Room Code (e.g. HC-4821)" class="flex-1 bg-slate-950 border border-slate-700 focus:border-sky-400 rounded-xl px-4 py-2.5 text-sm font-mono uppercase tracking-wider text-white placeholder-slate-500 focus:outline-none" />
+            <select id="selectJoinSide" class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-xs font-bold text-slate-200 focus:outline-none">
+              <option value="opp">Opponent Team</option>
+              <option value="same">Same Team (Co-op)</option>
+            </select>
+            <button id="btnJoinRoom" type="button" class="px-5 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-sm font-extrabold transition shrink-0">
+              Join Room
+            </button>
+          </div>
+          <div id="joinStatusMsg" class="text-xs text-slate-400 hidden"></div>
+        </div>
+      </div>
+
+      <!-- Squad Rosters -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <!-- Team A -->
+        <div class="glass rounded-2xl p-4 sm:p-5 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-bold uppercase tracking-wider text-emerald-400">Team 1 (Your Squad)</span>
+            <span id="teamACountLabel" class="text-[11px] text-slate-400">4 Players</span>
+          </div>
+          <input id="teamAName" type="text" value="Thunder IV" maxlength="20" class="w-full bg-slate-950/90 border border-slate-700 focus:border-emerald-400 rounded-xl px-3.5 py-2 text-sm font-bold text-white focus:outline-none" />
+          <div id="teamAPlayersGrid" class="grid grid-cols-2 gap-2">
+            <input id="teamAP0" type="text" value="Aarav" maxlength="16" class="bg-slate-900/90 border border-emerald-500/50 focus:border-emerald-400 rounded-lg px-3 py-2 text-xs font-semibold text-emerald-200 focus:outline-none" />
+            <input id="teamAP1" type="text" value="Rohan" maxlength="16" class="team-extra-slot bg-slate-900/90 border border-slate-800 focus:border-emerald-500 rounded-lg px-3 py-2 text-xs font-medium text-slate-100 focus:outline-none" />
+            <input id="teamAP2" type="text" value="Kabir" maxlength="16" class="team-extra-slot bg-slate-900/90 border border-slate-800 focus:border-emerald-500 rounded-lg px-3 py-2 text-xs font-medium text-slate-100 focus:outline-none" />
+            <input id="teamAP3" type="text" value="Vikram" maxlength="16" class="team-extra-slot bg-slate-900/90 border border-slate-800 focus:border-emerald-500 rounded-lg px-3 py-2 text-xs font-medium text-slate-100 focus:outline-none" />
+          </div>
+        </div>
+
+        <!-- Team B -->
+        <div class="glass rounded-2xl p-4 sm:p-5 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <span id="teamBLabel" class="text-xs font-bold uppercase tracking-wider text-amber-400">Team 2 (AI Squad)</span>
+            <span id="teamBCountLabel" class="text-[11px] text-slate-400">4 Players</span>
+          </div>
+          <input id="teamBName" type="text" value="Blaze Strikers" maxlength="20" class="w-full bg-slate-950/90 border border-slate-700 focus:border-amber-400 rounded-xl px-3.5 py-2 text-sm font-bold text-white focus:outline-none" />
+          <div id="teamBPlayersGrid" class="grid grid-cols-2 gap-2">
+            <input id="teamBP0" type="text" value="Dev" maxlength="16" class="bg-slate-900/90 border border-slate-800 focus:border-amber-500 rounded-lg px-3 py-2 text-xs font-medium text-slate-100 focus:outline-none" />
+            <input id="teamBP1" type="text" value="Arjun" maxlength="16" class="team-extra-slot bg-slate-900/90 border border-slate-800 focus:border-amber-500 rounded-lg px-3 py-2 text-xs font-medium text-slate-100 focus:outline-none" />
+            <input id="teamBP2" type="text" value="Siddharth" maxlength="16" class="team-extra-slot bg-slate-900/90 border border-slate-800 focus:border-amber-500 rounded-lg px-3 py-2 text-xs font-medium text-slate-100 focus:outline-none" />
+            <input id="teamBP3" type="text" value="Neel" maxlength="16" class="team-extra-slot bg-slate-900/90 border border-slate-800 focus:border-amber-500 rounded-lg px-3 py-2 text-xs font-medium text-slate-100 focus:outline-none" />
+          </div>
+        </div>
+      </div>
+
+      <!-- Launch Button -->
+      <div class="flex flex-col sm:flex-row items-center justify-between gap-3 pt-1">
+        <p class="text-xs text-slate-400">
+          Keyboard tip: Press keys <span class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-200 font-mono">1</span>&ndash;<span class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-200 font-mono">6</span> during a match to throw fingers instantly.
+        </p>
+        <button id="btnStartMatch" type="button" class="w-full sm:w-auto px-8 py-3.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-400 hover:from-emerald-400 hover:to-teal-300 text-slate-950 font-black text-base tracking-tight shadow-xl shadow-emerald-500/25 transition">
+          Start Match &rarr; Toss
+        </button>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 2: THE TOSS ==================== -->
+    <section id="viewToss" class="hidden max-w-xl mx-auto">
+      <div class="glass rounded-2xl p-6 sm:p-8 text-center space-y-6">
+        <div>
+          <span class="inline-block px-3 py-1 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 text-xs font-bold uppercase tracking-wider">
+            Pre-Match Coin Toss
+          </span>
+          <h2 id="tossTitle" class="text-2xl font-black text-white mt-2">Call the Toss!</h2>
+          <p id="tossSubtitle" class="text-sm text-slate-300 mt-1">
+            Team 1 calls Heads or Tails. Winner chooses Batting or Bowling.
+          </p>
+        </div>
+
+        <div class="flex justify-center py-2">
+          <div id="tossCoin" class="w-28 h-28 rounded-full bg-gradient-to-br from-amber-300 via-yellow-500 to-amber-700 border-4 border-amber-200/80 shadow-2xl shadow-amber-500/30 flex flex-col items-center justify-center text-slate-950 font-black">
+            <span id="coinFaceText" class="text-2xl tracking-tight">?</span>
+            <span class="text-[10px] uppercase tracking-widest opacity-80">3D Cup</span>
+          </div>
+        </div>
+
+        <div id="tossCallBtns" class="grid grid-cols-2 gap-3">
+          <button id="btnCallHeads" type="button" class="py-3.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-base transition shadow-lg shadow-amber-500/20">
+            Heads
+          </button>
+          <button id="btnCallTails" type="button" class="py-3.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-extrabold text-base border border-slate-600 transition">
+            Tails
+          </button>
+        </div>
+
+        <div id="tossDecisionBox" class="hidden space-y-4">
+          <p id="tossResultText" class="text-base font-bold text-emerald-400"></p>
+          <div id="tossDecisionBtns" class="grid grid-cols-2 gap-3">
+            <button id="btnChooseBat" type="button" class="py-3.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-base transition">
+              Bat First
+            </button>
+            <button id="btnChooseBowl" type="button" class="py-3.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold text-base transition">
+              Bowl First
+            </button>
+          </div>
+          <button id="btnProceedAfterAIToss" type="button" class="hidden w-full py-3.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-base transition">
+            Enter 3D Stadium &rarr;
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 3: LIVE 3D MATCH ARENA ==================== -->
+    <section id="viewMatch" class="hidden space-y-4">
+      <!-- Broadcast Scoreboard -->
+      <div class="glass rounded-2xl p-3.5 sm:p-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <span id="inningsBadge" class="px-2.5 py-1 rounded-lg bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-xs font-extrabold uppercase tracking-wider">
+              1st Inn
+            </span>
+            <div>
+              <div class="flex items-baseline gap-2">
+                <span id="batTeamTitle" class="text-sm sm:text-base font-extrabold text-white">Thunder IV</span>
+                <span id="scoreDisplay" class="text-xl sm:text-2xl font-black text-emerald-400 tabular">0 / 0</span>
+              </div>
+              <div class="text-xs text-slate-400 flex items-center gap-2.5 tabular">
+                <span>Overs: <strong id="oversDisplay" class="text-slate-200">0.0</strong> / <span id="maxOversDisplay">8.0</span></span>
+                <span>&bull;</span>
+                <span>CRR: <strong id="crrDisplay" class="text-slate-200">0.00</strong></span>
+              </div>
+            </div>
+          </div>
+
+          <div id="chaseInfoBox" class="hidden bg-amber-500/15 border border-amber-500/35 rounded-xl px-3.5 py-2 text-right">
+            <div class="text-xs font-bold text-amber-300 tabular">
+              Target: <span id="targetDisplay">0</span>
+            </div>
+            <div id="needDisplay" class="text-xs text-amber-100 font-semibold tabular">
+              Need 0 off 48 balls
+            </div>
+          </div>
+
+          <div id="firstInnBadge" class="bg-slate-900/90 border border-slate-800 rounded-xl px-3.5 py-2 text-right">
+            <div class="text-[11px] uppercase tracking-wider text-slate-400">Wickets Left</div>
+            <div id="wicketsLeftDisplay" class="text-sm font-extrabold text-white tabular">4 of 4</div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mt-3 pt-3 border-t border-slate-800/80">
+          <div class="flex items-center justify-between bg-slate-900/80 rounded-xl px-3 py-2 border border-slate-800">
+            <div class="min-w-0">
+              <div class="text-[10px] uppercase tracking-wider text-emerald-400 font-bold">Batting Now</div>
+              <div id="activeBatterName" class="text-sm font-bold text-white truncate">Aarav</div>
+            </div>
+            <div class="text-right tabular shrink-0">
+              <div id="activeBatterStats" class="text-sm font-extrabold text-emerald-300">0 (0)</div>
+              <div id="batterOrderDots" class="flex items-center justify-end gap-1 mt-0.5"></div>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between bg-slate-900/80 rounded-xl px-3 py-2 border border-slate-800">
+            <div class="min-w-0">
+              <div class="text-[10px] uppercase tracking-wider text-amber-400 font-bold">Bowling Now</div>
+              <div id="activeBowlerName" class="text-sm font-bold text-white truncate">Dev</div>
+            </div>
+            <div class="text-right tabular shrink-0">
+              <div id="activeBowlerStats" class="text-sm font-extrabold text-amber-300">0-0 (0.0/2)</div>
+              <div class="text-[10px] text-slate-400">Max 2 overs/bowler</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between gap-2 mt-2.5 pt-2.5 border-t border-slate-800/60">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mr-1">This Over:</span>
+            <div id="thisOverPills" class="flex items-center gap-1.5"></div>
+          </div>
+          <div id="matchModeBadge" class="text-[11px] font-semibold text-slate-400 shrink-0">4v4 &bull; Solo vs AI</div>
+        </div>
+      </div>
+
+      <!-- 3D Three.js Stadium & Articulated Hands Arena -->
+      <div class="glass rounded-2xl p-2 sm:p-3 relative overflow-hidden">
+        <div id="canvasWrapper" class="relative w-full h-64 sm:h-80 rounded-xl overflow-hidden bg-slate-950">
+          <canvas id="arenaCanvas" class="w-full h-full block"></canvas>
+
+          <!-- Overlay HUD inside 3D Stadium -->
+          <div class="pointer-events-none absolute inset-0 flex flex-col justify-between p-3 sm:p-4">
+            <div class="flex items-center justify-between">
+              <div class="px-2.5 py-1 rounded-lg bg-slate-950/70 backdrop-blur-md border border-emerald-500/40 flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                <span id="hudBatterLabel" class="text-xs font-bold text-emerald-200">Batter</span>
+                <span id="hudBatterPick" class="hidden px-1.5 py-0.5 rounded bg-emerald-500 text-slate-950 text-xs font-black tabular">0</span>
+              </div>
+              <div class="px-2.5 py-1 rounded-lg bg-slate-950/70 backdrop-blur-md border border-amber-500/40 flex items-center gap-2">
+                <span id="hudBowlerPick" class="hidden px-1.5 py-0.5 rounded bg-amber-400 text-slate-950 text-xs font-black tabular">0</span>
+                <span id="hudBowlerLabel" class="text-xs font-bold text-amber-200">Bowler</span>
+                <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+              </div>
+            </div>
+
+            <!-- Center Outcome Banner -->
+            <div class="flex justify-center items-center">
+              <div id="arenaOutcomeBanner" class="hidden px-5 py-2 rounded-2xl bg-slate-950/85 backdrop-blur-md border-2 border-emerald-400 text-xl sm:text-2xl font-black tracking-tight shadow-2xl">
+                SIXER! +6
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between text-[10px] font-semibold text-slate-300/80 uppercase tracking-wider">
+              <span>3D Night Stadium</span>
+              <span id="rendererTag">WebGL 3D</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Action Prompt & Finger Buttons (1 - 6) -->
+      <div class="glass rounded-2xl p-4 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <div id="turnPromptTitle" class="text-sm sm:text-base font-extrabold text-white">
+              Your Turn — Pick Your Finger (1 to 6)
+            </div>
+            <div id="turnPromptSub" class="text-xs text-slate-400">
+              Match the bowler's number and you're OUT. Different number scores your runs!
+            </div>
+          </div>
+          <span id="turnRoleChip" class="px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-xs font-bold shrink-0">
+            BATTING
+          </span>
+        </div>
+
+        <div id="fingerButtonsGrid" class="grid grid-cols-3 sm:grid-cols-6 gap-2.5">
+          <button type="button" data-finger="1" class="finger-btn py-3.5 sm:py-4 rounded-xl bg-slate-800/90 hover:bg-emerald-500 hover:text-slate-950 border border-slate-700 hover:border-emerald-300 flex flex-col items-center justify-center gap-0.5">
+            <span class="text-2xl font-black tabular">1</span>
+            <span class="text-[11px] font-semibold opacity-75">Index</span>
+          </button>
+          <button type="button" data-finger="2" class="finger-btn py-3.5 sm:py-4 rounded-xl bg-slate-800/90 hover:bg-emerald-500 hover:text-slate-950 border border-slate-700 hover:border-emerald-300 flex flex-col items-center justify-center gap-0.5">
+            <span class="text-2xl font-black tabular">2</span>
+            <span class="text-[11px] font-semibold opacity-75">Two</span>
+          </button>
+          <button type="button" data-finger="3" class="finger-btn py-3.5 sm:py-4 rounded-xl bg-slate-800/90 hover:bg-emerald-500 hover:text-slate-950 border border-slate-700 hover:border-emerald-300 flex flex-col items-center justify-center gap-0.5">
+            <span class="text-2xl font-black tabular">3</span>
+            <span class="text-[11px] font-semibold opacity-75">Three</span>
+          </button>
+          <button type="button" data-finger="4" class="finger-btn py-3.5 sm:py-4 rounded-xl bg-slate-800/90 hover:bg-emerald-500 hover:text-slate-950 border border-slate-700 hover:border-emerald-300 flex flex-col items-center justify-center gap-0.5">
+            <span class="text-2xl font-black tabular">4</span>
+            <span class="text-[11px] font-semibold opacity-75">Four</span>
+          </button>
+          <button type="button" data-finger="5" class="finger-btn py-3.5 sm:py-4 rounded-xl bg-slate-800/90 hover:bg-emerald-500 hover:text-slate-950 border border-slate-700 hover:border-emerald-300 flex flex-col items-center justify-center gap-0.5">
+            <span class="text-2xl font-black tabular">5</span>
+            <span class="text-[11px] font-semibold opacity-75">Palm</span>
+          </button>
+          <button type="button" data-finger="6" class="finger-btn py-3.5 sm:py-4 rounded-xl bg-amber-500/20 hover:bg-amber-400 hover:text-slate-950 border border-amber-500/40 text-amber-300 flex flex-col items-center justify-center gap-0.5">
+            <span class="text-2xl font-black tabular">6</span>
+            <span class="text-[11px] font-semibold opacity-90">Thumb 6!</span>
+          </button>
+        </div>
+
+        <div id="pvpHandoffBox" class="hidden rounded-xl bg-sky-500/15 border border-sky-400/40 p-3.5 flex flex-col sm:flex-row items-center justify-between gap-3">
+          <div class="text-center sm:text-left">
+            <div id="pvpHandoffTitle" class="text-sm font-extrabold text-sky-200">Batter locked their finger!</div>
+            <div id="pvpHandoffSub" class="text-xs text-sky-100/80">Pass the device to the bowler, then tap Ready.</div>
+          </div>
+          <button id="btnPvpReady" type="button" class="px-5 py-2 rounded-lg bg-sky-400 hover:bg-sky-300 text-slate-950 font-extrabold text-xs uppercase tracking-wider shrink-0 transition">
+            Bowler Ready
+          </button>
+        </div>
+      </div>
+
+      <div class="glass rounded-xl px-4 py-2.5 flex items-center gap-2.5 text-xs text-slate-300">
+        <span class="px-2 py-0.5 rounded bg-slate-800 text-emerald-400 font-bold uppercase text-[10px] shrink-0">Live</span>
+        <p id="commentaryText" class="truncate">3D Stadium ready! Pick a finger from 1 to 6.</p>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 4: INNINGS BREAK / MATCH RESULT ==================== -->
+    <section id="viewSummary" class="hidden space-y-5">
+      <div class="glass rounded-2xl p-6 text-center space-y-3">
+        <span id="summaryBadge" class="inline-block px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 text-xs font-extrabold uppercase tracking-wider">
+          Innings Break
+        </span>
+        <h2 id="summaryHeadline" class="text-2xl sm:text-3xl font-black text-white">
+          Thunder IV posted 74 / 4
+        </h2>
+        <p id="summarySubtext" class="text-sm text-slate-300">
+          Blaze Strikers need 75 runs in 8 overs to win.
+        </p>
+        <div id="motmBanner" class="hidden inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 text-xs font-bold">
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-3 pt-2">
+          <button id="btnStartSecondInnings" type="button" class="hidden px-7 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-sm transition">
+            Start 2nd Innings &rarr;
+          </button>
+          <button id="btnRematch" type="button" class="hidden px-7 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-sm transition">
+            Play Rematch
+          </button>
+          <button id="btnBackToLobby" type="button" class="hidden px-6 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-sm border border-slate-700 transition">
+            Back to Lobby
+          </button>
+        </div>
+      </div>
+
+      <div id="summaryScorecards" class="grid grid-cols-1 lg:grid-cols-2 gap-4"></div>
+    </section>
+  </main>
+
+  <!-- ==================== MODAL: CREATE / EDIT PLAYER ID ==================== -->
+  <div id="modalProfile" class="hidden fixed inset-0 z-40 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass rounded-2xl max-w-md w-full p-5 space-y-4 border border-slate-700">
+      <div class="flex items-center justify-between">
+        <div>
+          <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-400">Player Identity</span>
+          <h3 class="text-lg font-black text-white">Create Your Player ID</h3>
+        </div>
+        <button id="btnCloseProfile" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold">
+          Close
+        </button>
+      </div>
+      <div class="space-y-3">
+        <div>
+          <label for="inputPlayerName" class="block text-xs font-semibold text-slate-300 mb-1">Your Display Name</label>
+          <input id="inputPlayerName" type="text" maxlength="16" placeholder="e.g. Abhishek" class="w-full bg-slate-950 border border-slate-700 focus:border-emerald-400 rounded-xl px-3.5 py-2.5 text-sm font-bold text-white focus:outline-none" />
+        </div>
+        <div>
+          <span class="block text-xs font-semibold text-slate-300 mb-1.5">Jersey / Wristband Accent</span>
+          <div id="colorPickerRow" class="flex items-center gap-2">
+            <button type="button" data-color="#10b981" class="color-swatch w-8 h-8 rounded-full bg-emerald-500 ring-2 ring-white"></button>
+            <button type="button" data-color="#38bdf8" class="color-swatch w-8 h-8 rounded-full bg-sky-400"></button>
+            <button type="button" data-color="#f59e0b" class="color-swatch w-8 h-8 rounded-full bg-amber-400"></button>
+            <button type="button" data-color="#a855f7" class="color-swatch w-8 h-8 rounded-full bg-purple-500"></button>
+            <button type="button" data-color="#f43f5e" class="color-swatch w-8 h-8 rounded-full bg-rose-500"></button>
+          </div>
+        </div>
+        <div class="p-3 rounded-xl bg-slate-950/90 border border-slate-800 flex items-center justify-between">
+          <div>
+            <div class="text-[10px] uppercase tracking-wider text-slate-400">Generated Player ID</div>
+            <div id="previewPlayerId" class="text-base font-mono font-black text-emerald-400">PLAYER#1024</div>
+          </div>
+          <button id="btnRollIdTag" type="button" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 transition">
+            Re-roll #
+          </button>
+        </div>
+      </div>
+      <button id="btnSaveProfile" type="button" class="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-sm transition">
+        Save Player ID
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: FRIENDS LIST (1v1 & SAME TEAM) ==================== -->
+  <div id="modalFriends" class="hidden fixed inset-0 z-40 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass rounded-2xl max-w-lg w-full max-h-[85vh] flex flex-col border border-slate-700">
+      <div class="p-4 border-b border-slate-800 flex items-center justify-between">
+        <div>
+          <span class="text-[11px] font-bold uppercase tracking-wider text-sky-400">Social &amp; Squads</span>
+          <h3 class="text-base font-black text-white">Friends List</h3>
+        </div>
+        <button id="btnCloseFriends" type="button" class="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold">
+          Close
+        </button>
+      </div>
+
+      <div class="p-4 space-y-4 overflow-y-auto">
+        <!-- Add Friend Form -->
+        <div class="p-3.5 rounded-xl bg-slate-900/90 border border-slate-800 space-y-2.5">
+          <div class="text-xs font-bold text-slate-200">Add a Friend by Name &amp; Player ID</div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <input id="inputFriendName" type="text" maxlength="16" placeholder="Friend Name (e.g. Aman)" class="bg-slate-950 border border-slate-700 focus:border-sky-400 rounded-lg px-3 py-2 text-xs font-semibold text-white focus:outline-none" />
+            <input id="inputFriendId" type="text" maxlength="20" placeholder="Player ID (e.g. AMAN#4910)" class="bg-slate-950 border border-slate-700 focus:border-sky-400 rounded-lg px-3 py-2 text-xs font-mono uppercase text-white focus:outline-none" />
+          </div>
+          <button id="btnAddFriend" type="button" class="w-full py-2 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold text-xs transition">
+            + Add to Friends List
+          </button>
+        </div>
+
+        <!-- Friend Rows -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Your Friends</span>
+            <span class="text-[11px] text-slate-400">Team up in 4v4 or challenge 1v1</span>
+          </div>
+          <div id="friendsListContainer" class="space-y-2"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: BOWLER SELECTION ==================== -->
+  <div id="modalBowler" class="hidden fixed inset-0 z-40 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass rounded-2xl max-w-md w-full p-5 space-y-4 border border-slate-700">
+      <div>
+        <span class="text-xs font-bold uppercase tracking-wider text-amber-400">Over Rotation</span>
+        <h3 id="modalBowlerTitle" class="text-lg font-black text-white mt-0.5">Choose Bowler for Over 1</h3>
+        <p class="text-xs text-slate-400 mt-0.5">Each bowler gets a maximum of 2 overs (12 balls) per innings.</p>
+      </div>
+      <div id="bowlerChoiceList" class="space-y-2"></div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: LIVE SCORECARD ==================== -->
+  <div id="modalScorecard" class="hidden fixed inset-0 z-40 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass rounded-2xl max-w-2xl w-full max-h-[85vh] flex flex-col border border-slate-700">
+      <div class="p-4 border-b border-slate-800 flex items-center justify-between">
+        <h3 class="text-base font-extrabold text-white">Live Match Scorecard</h3>
+        <button id="btnCloseScorecard" type="button" class="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold">
+          Close
+        </button>
+      </div>
+      <div id="liveScorecardBody" class="p-4 overflow-y-auto space-y-4"></div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: RULES ==================== -->
+  <div id="modalRules" class="hidden fixed inset-0 z-40 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass rounded-2xl max-w-md w-full p-5 space-y-4 border border-slate-700">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-black text-white">Hand Cricket 3D Rules</h3>
+        <button id="btnCloseRules" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold">
+          Close
+        </button>
+      </div>
+      <ul class="space-y-2 text-xs sm:text-sm text-slate-300 leading-relaxed">
+        <li><strong class="text-white">Player ID &amp; Friends:</strong> Create your Player ID, add friends by ID, and either slot them onto your <strong class="text-emerald-300">Same Team</strong> (4v4) or challenge them <strong class="text-amber-300">1v1</strong>.</li>
+        <li><strong class="text-white">Toss:</strong> Call Heads or Tails. The winning captain chooses to bat or bowl first.</li>
+        <li><strong class="text-white">3D Fingers 1&ndash;6:</strong> Both hands throw 1&ndash;6 (6 = thumbs-up). Different numbers score the batter's pick; matching numbers = <strong class="text-rose-400">OUT</strong>!</li>
+        <li><strong class="text-white">4v4 &amp; 1v1 Formats:</strong> 4v4 plays 8 overs (4 wickets, max 2 overs per bowler). 1v1 plays 2 overs (1 wicket).</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl bg-slate-900 border border-emerald-500/40 text-emerald-300 text-xs font-bold shadow-2xl">
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+<script>
+    (() => {
+      // ==================== SOUND ENGINE (WEB AUDIO API) ====================
+      const Sound = {
+        ctx: null,
+        muted: false,
+        init() {
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) this.ctx = new AudioCtx();
+          }
+          if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(() => {});
+          }
+        },
+        tone(freq, dur, type = 'triangle', gainVal = 0.12, delay = 0) {
+          if (this.muted) return;
+          this.init();
+          if (!this.ctx) return;
+          const now = this.ctx.currentTime + delay;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now);
+          gain.gain.setValueAtTime(gainVal, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + dur);
+        },
+        click() { this.tone(520, 0.06, 'sine', 0.08); },
+        coin() {
+          this.tone(880, 0.08, 'sine', 0.1, 0);
+          this.tone(1320, 0.12, 'sine', 0.1, 0.09);
+          this.tone(1760, 0.18, 'triangle', 0.1, 0.2);
+        },
+        run(n) {
+          if (n === 6) {
+            [523, 659, 784, 1046].forEach((f, i) => this.tone(f, 0.22, 'triangle', 0.14, i * 0.06));
+          } else if (n === 4) {
+            [440, 554, 659].forEach((f, i) => this.tone(f, 0.16, 'triangle', 0.12, i * 0.06));
+          } else {
+            this.tone(380 + n * 55, 0.11, 'triangle', 0.1);
+          }
+        },
+        wicket() {
+          this.tone(190, 0.28, 'sawtooth', 0.14, 0);
+          this.tone(130, 0.35, 'sawtooth', 0.14, 0.12);
+          this.tone(95, 0.4, 'square', 0.1, 0.24);
+        },
+        win() {
+          [523, 659, 784, 1046, 1318].forEach((f, i) => this.tone(f, 0.28, 'triangle', 0.14, i * 0.09));
+        }
+      };
+
+      // ==================== PERSISTENT STORAGE (STATS, PROFILE, FRIENDS) ====================
+      const KEYS = {
+        stats: 'hc_4v4_career_v1',
+        profile: 'hc_3d_profile_v1',
+        friends: 'hc_3d_friends_v1'
+      };
+      function readJSON(key, fallback) {
+        try {
+          const raw = localStorage.getItem(key);
+          if (raw) return JSON.parse(raw);
+        } catch (e) {}
+        return fallback;
+      }
+      function writeJSON(key, val) {
+        try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {}
+      }
+
+      let careerStats = readJSON(KEYS.stats, { matches: 0, wins: 0, highScore: 0 });
+      let playerProfile = readJSON(KEYS.profile, {
+        name: 'Aarav',
+        tag: String(Math.floor(1000 + Math.random() * 9000)),
+        color: '#10b981'
+      });
+      let friendsList = readJSON(KEYS.friends, [
+        { id: 'ROHAN#7312', name: 'Rohan', status: 'Online' },
+        { id: 'KABIR#2940', name: 'Kabir', status: 'Online' },
+        { id: 'DEV#6104', name: 'Dev', status: 'Ready' }
+      ]);
+
+      function getFullPlayerId(p = playerProfile) {
+        const clean = (p.name || 'PLAYER').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10) || 'PLAYER';
+        return `${clean}#${p.tag}`;
+      }
+
+      // ==================== GAME STATE ====================
+      const state = {
+        format: '4v4', // '4v4' | '1v1'
+        maxOvers: 8,
+        maxBalls: 48,
+        maxWickets: 4,
+        maxBowlerOvers: 2,
+        lobbyTab: 'solo', // 'solo' | 'create' | 'join'
+        opponentMode: 'ai', // 'ai' | 'pvp'
+        roomCode: 'HC-4821',
+        phase: 'lobby', // 'lobby' | 'toss' | 'match' | 'inningsBreak' | 'finished'
+        teams: [
+          { name: 'Thunder IV', players: ['Aarav', 'Rohan', 'Kabir', 'Vikram'], isAI: false },
+          { name: 'Blaze Strikers', players: ['Dev', 'Arjun', 'Siddharth', 'Neel'], isAI: true }
+        ],
+        tossWinner: 0,
+        inningsNum: 1,
+        inningsData: [null, null],
+        animating: false,
+        awaitingBowlerChoice: false,
+        pvpStep: 'batter',
+        pendingBatterPick: null,
+        aiHistory: [],
+        anim: {
+          mode: 'idle', // 'idle' | 'shake' | 'reveal'
+          startTime: 0,
+          batterFinger: 0,
+          bowlerFinger: 0,
+          isOut: false,
+          shakeIntensity: 0
+        }
+      };
+
+            const socket = typeof io !== 'undefined' ? io() : null;
+      state.isOnlineRoom = false;
+      state.myTeamIndex = 0;
+
+      function registerOnlinePlayer() {
+        if (socket && socket.connected) {
+          socket.emit('register_player', {
+            playerId: getFullPlayerId(),
+            name: playerProfile.name
+          });
+        }
+      }
+
+      if (socket) {
+        socket.on('connect', registerOnlinePlayer);
+        socket.on('room_invite', ({ fromId, roomCode, teamIndex, format }) => {
+          setMatchFormat(format === '1v1' ? '1v1' : '4v4');
+          setLobbyTab('join');
+          $('inputJoinCode').value = roomCode;
+          $('selectJoinSide').value = teamIndex === 1 ? 'opp' : 'same';
+          showToast(`Invite from ${fromId} to room ${roomCode}!`);
+        });
+        socket.on('room_updated', (room) => {
+          if (!room) return;
+          state.roomCode = room.code;
+          $('generatedRoomCode').textContent = room.code;
+          $('teamAName').value = room.teams[0].name || 'Team 1';
+          $('teamBName').value = room.teams[1].name || 'Team 2';
+          room.teams[0].players.forEach((p, i) => { if ($('teamAP' + i)) $('teamAP' + i).value = p.name; });
+          room.teams[1].players.forEach((p, i) => { if ($('teamBP' + i)) $('teamBP' + i).value = p.name; });
+          const total = room.teams[0].players.length + room.teams[1].players.length;
+          showToast(`Room ${room.code} updated (${total} player${total === 1 ? '' : 's'} connected)`);
+        });
+        socket.on('toss_result', ({ flip, winnerTeam }) => {
+          $('coinFaceText').textContent = flip.toUpperCase();
+          state.tossWinner = winnerTeam;
+          const winnerName = state.teams[winnerTeam].name;
+          $('tossDecisionBox').classList.remove('hidden');
+          $('tossResultText').textContent = `It's ${flip}! ${winnerName} won the toss!`;
+        });
+        socket.on('pick_locked', ({ role }) => {
+          showToast(`${role === 'batter' ? 'Batter' : 'Bowler'} locked in — waiting for opponent...`);
+        });
+        socket.on('ball_resolved', ({ batter, bowler }) => {
+          resolveBall(batter, bowler);
+        });
+      }
+      const $ = (id) => document.getElementById(id);
+      const views = {
+        lobby: $('viewLobby'),
+        toss: $('viewToss'),
+        match: $('viewMatch'),
+        summary: $('viewSummary')
+      };
+
+      function showToast(msg) {
+        const el = $('toast');
+        el.textContent = msg;
+        el.classList.remove('hidden', 'toast-enter');
+        void el.offsetWidth;
+        el.classList.add('toast-enter');
+        clearTimeout(showToast._t);
+        showToast._t = setTimeout(() => el.classList.add('hidden'), 2400);
+      }
+
+      function copyText(text, label) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(() => showToast(`Copied ${label || text}`)).catch(() => fallbackCopy(text, label));
+        } else {
+          fallbackCopy(text, label);
+        }
+      }
+      function fallbackCopy(text, label) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); } catch (e) {}
+        document.body.removeChild(ta);
+        showToast(`Copied ${label || text}`);
+      }
+
+      function renderCareerStats() {
+        $('statMatches').textContent = careerStats.matches;
+        $('statWins').textContent = careerStats.wins;
+        $('statHighScore').textContent = careerStats.highScore;
+      }
+
+      function renderProfileUI() {
+        const fullId = getFullPlayerId();
+        $('headerPlayerId').textContent = fullId;
+        $('headerAvatarDot').style.backgroundColor = playerProfile.color || '#10b981';
+        $('lobbyProfileTag').textContent = fullId;
+        $('teamAP0').value = playerProfile.name || 'Player 1';
+      }
+
+      function renderFriendsUI() {
+        $('friendsCountBadge').textContent = String(friendsList.length);
+        const container = $('friendsListContainer');
+        container.innerHTML = '';
+
+        if (friendsList.length === 0) {
+          container.innerHTML = '<p class="text-xs text-slate-400 text-center py-4">No friends added yet. Add a friend by Name and Player ID above!</p>';
+          return;
+        }
+
+        friendsList.forEach((f, idx) => {
+          const row = document.createElement('div');
+          row.className = 'p-3 rounded-xl bg-slate-900/80 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5';
+          row.innerHTML = `
+            <div class="flex items-center gap-2.5 min-w-0">
+              <div class="w-8 h-8 rounded-full bg-sky-500/20 border border-sky-400/40 flex items-center justify-center text-xs font-black text-sky-300 shrink-0">
+                ${(f.name || 'F').slice(0, 1).toUpperCase()}
+              </div>
+              <div class="min-w-0">
+                <div class="text-sm font-bold text-white truncate">${f.name}</div>
+                <div class="text-[11px] font-mono text-slate-400 flex items-center gap-1.5">
+                  <span>${f.id}</span>
+                  <span class="text-emerald-400">&bull; ${f.status || 'Online'}</span>
+                </div>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0 flex-wrap">
+              <button type="button" data-action="same" data-idx="${idx}" class="px-2.5 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-500/40 text-emerald-300 text-[11px] font-bold transition">
+                + Same Team
+              </button>
+              <button type="button" data-action="1v1" data-idx="${idx}" class="px-2.5 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/35 border border-amber-500/40 text-amber-300 text-[11px] font-bold transition">
+                1v1 Duel
+              </button>
+              <button type="button" data-action="remove" data-idx="${idx}" class="px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-rose-500/30 text-slate-400 hover:text-rose-300 text-[11px] font-bold transition">
+                &times;
+              </button>
+            </div>
+          `;
+          container.appendChild(row);
+        });
+
+        container.querySelectorAll('button[data-action]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const action = btn.getAttribute('data-action');
+            const idx = parseInt(btn.getAttribute('data-idx'), 10);
+            const friend = friendsList[idx];
+            if (!friend) return;
+            Sound.click();
+
+            if (action === 'remove') {
+              friendsList.splice(idx, 1);
+              writeJSON(KEYS.friends, friendsList);
+              renderFriendsUI();
+              showToast(`Removed ${friend.name}`);
+            } else if (action === 'same') {
+              setMatchFormat('4v4');
+              setLobbyTab('create');
+              // Slot friend into Team 1 (slots 1..3)
+              const slots = ['teamAP1', 'teamAP2', 'teamAP3'];
+              const existing = slots.find((id) => $(id).value.trim().toLowerCase() === friend.name.toLowerCase());
+              if (existing) {
+                showToast(`${friend.name} is already on your team!`);
+              } else {
+                const targetSlot = slots[Math.min(slots.length - 1, (state._nextSameTeamSlot || 0) % 3)];
+                state._nextSameTeamSlot = ((state._nextSameTeamSlot || 0) + 1) % 3;
+                $(targetSlot).value = friend.name;
+                showToast(`Added ${friend.name} to Team 1 (Same Team)!`);
+              }
+              $('modalFriends').classList.add('hidden');
+            } else if (action === '1v1') {
+              setMatchFormat('1v1');
+              setLobbyTab('create');
+              $('selectOpponentMode').value = 'pvp';
+              state.opponentMode = 'pvp';
+              updateTeamBLabel();
+              $('teamAName').value = playerProfile.name + ' XI';
+              $('teamBName').value = friend.name;
+              $('teamBP0').value = friend.name;
+              $('modalFriends').classList.add('hidden');
+              showToast(`1v1 Duel room ready vs ${friend.name}!`);
+            }
+          });
+        });
+      }
+
+      function switchView(name) {
+        Object.keys(views).forEach((k) => views[k].classList.toggle('hidden', k !== name));
+        const inGame = name === 'match' || name === 'toss' || name === 'summary';
+        $('btnLobbyHome').classList.toggle('hidden', !inGame);
+        $('btnScorecard').classList.toggle('hidden', name !== 'match');
+        if (name === 'match') {
+          Arena3D.resize();
+        }
+      }
+
+      // ==================== FORMAT & LOBBY CONTROLS ====================
+      function genRoomCode() {
+        return 'HC-' + Math.floor(1000 + Math.random() * 9000);
+      }
+
+      function setMatchFormat(fmt) {
+        state.format = fmt;
+        const is1v1 = fmt === '1v1';
+        state.maxOvers = is1v1 ? 2 : 8;
+        state.maxBalls = state.maxOvers * 6;
+        state.maxWickets = is1v1 ? 1 : 4;
+        state.maxBowlerOvers = 2;
+
+        $('btnFormat4v4').className = !is1v1
+          ? 'px-3 py-1.5 rounded-md text-xs font-extrabold bg-emerald-500 text-slate-950 transition'
+          : 'px-3 py-1.5 rounded-md text-xs font-extrabold text-slate-400 hover:text-white transition';
+        $('btnFormat1v1').className = is1v1
+          ? 'px-3 py-1.5 rounded-md text-xs font-extrabold bg-amber-400 text-slate-950 transition'
+          : 'px-3 py-1.5 rounded-md text-xs font-extrabold text-slate-400 hover:text-white transition';
+
+        $('formatDesc').textContent = is1v1
+          ? '1v1 Quick Duel • 2 overs • 1 wicket'
+          : '4 players/team • 8 overs • 2 ov/bowler';
+        $('teamACountLabel').textContent = is1v1 ? '1 Player' : '4 Players';
+        $('teamBCountLabel').textContent = is1v1 ? '1 Player' : '4 Players';
+
+        document.querySelectorAll('.team-extra-slot').forEach((el) => {
+          el.classList.toggle('hidden', is1v1);
+        });
+      }
+
+      function setLobbyTab(tab) {
+        state.lobbyTab = tab;
+        const tabs = {
+          solo: $('tabSolo'),
+          create: $('tabCreateServer'),
+          join: $('tabJoinServer')
+        };
+        Object.entries(tabs).forEach(([k, btn]) => {
+          btn.className = k === tab
+            ? 'mode-tab px-3 py-3 rounded-xl font-bold text-xs sm:text-sm border transition text-left bg-emerald-500/20 border-emerald-400/60 text-white shadow-lg shadow-emerald-950/40'
+            : 'mode-tab px-3 py-3 rounded-xl font-bold text-xs sm:text-sm border transition text-left bg-slate-900/70 border-slate-800 text-slate-300 hover:border-slate-600';
+        });
+
+        const serverPanel = $('serverPanel');
+        const createBox = $('createServerBox');
+        const joinBox = $('joinServerBox');
+
+        if (tab === 'solo') {
+          serverPanel.classList.add('hidden');
+          state.opponentMode = 'ai';
+        } else if (tab === 'create') {
+          serverPanel.classList.remove('hidden');
+          createBox.classList.remove('hidden');
+          joinBox.classList.add('hidden');
+          state.opponentMode = $('selectOpponentMode').value;
+        } else {
+          serverPanel.classList.remove('hidden');
+          createBox.classList.add('hidden');
+          joinBox.classList.remove('hidden');
+          state.opponentMode = 'pvp';
+        }
+        updateTeamBLabel();
+      }
+
+      function updateTeamBLabel() {
+        $('teamBLabel').textContent = state.opponentMode === 'pvp'
+          ? 'Team 2 (Friend — Pass & Play)'
+          : 'Team 2 (AI Squad)';
+      }
+
+      // ==================== INNINGS MODEL ====================
+      function createInnings(batIdx, bowlIdx, target = null) {
+        return {
+          batIdx,
+          bowlIdx,
+          runs: 0,
+          wickets: 0,
+          balls: 0,
+          target,
+          activeBatterIdx: 0,
+          activeBowlerIdx: -1,
+          lastBowlerIdx: -1,
+          thisOver: [],
+          batters: state.teams[batIdx].players.map((name) => ({
+            name,
+            runs: 0,
+            balls: 0,
+            fours: 0,
+            sixes: 0,
+            out: false,
+            dismissedBy: ''
+          })),
+          bowlers: state.teams[bowlIdx].players.map((name) => ({
+            name,
+            balls: 0,
+            runs: 0,
+            wickets: 0
+          }))
+        };
+      }
+
+      function curInn() {
+        return state.inningsData[state.inningsNum - 1];
+      }
+
+      function formatOvers(balls) {
+        return Math.floor(balls / 6) + '.' + (balls % 6);
+      }
+
+      // ==================== TOSS FLOW ====================
+      function startToss() {
+        const count = state.format === '1v1' ? 1 : 4;
+        const tA = $('teamAName').value.trim() || 'Thunder IV';
+        const tB = $('teamBName').value.trim() || 'Blaze Strikers';
+        const pA = [];
+        const pB = [];
+        for (let i = 0; i < count; i++) {
+          pA.push($('teamAP' + i).value.trim() || ('Player A' + (i + 1)));
+          pB.push($('teamBP' + i).value.trim() || ('Player B' + (i + 1)));
+        }
+
+        state.teams = [
+          { name: tA, players: pA, isAI: false },
+          { name: tB, players: pB, isAI: state.opponentMode === 'ai' }
+        ];
+        state.inningsNum = 1;
+        state.inningsData = [null, null];
+        state.aiHistory = [];
+        state.phase = 'toss';
+
+        $('tossTitle').textContent = tA + ' — Call the Toss!';
+        $('tossSubtitle').textContent = 'Pick Heads or Tails. Winner chooses Batting or Bowling first.';
+        $('coinFaceText').textContent = '?';
+        $('tossCoin').classList.remove('coin-spinning');
+        $('tossCallBtns').classList.remove('hidden');
+        $('tossDecisionBox').classList.add('hidden');
+        $('tossDecisionBtns').classList.remove('hidden');
+        $('btnProceedAfterAIToss').classList.add('hidden');
+
+        switchView('toss');
+      }
+
+      function handleTossCall(call) {
+        Sound.coin();
+        $('tossCallBtns').classList.add('hidden');
+        const coin = $('tossCoin');
+        coin.classList.remove('coin-spinning');
+        void coin.offsetWidth;
+        coin.classList.add('coin-spinning');
+
+        const result = Math.random() < 0.5 ? 'Heads' : 'Tails';
+        setTimeout(() => {
+          $('coinFaceText').textContent = result.toUpperCase();
+          const teamAWon = call === result;
+          state.tossWinner = teamAWon ? 0 : 1;
+          const winnerName = state.teams[state.tossWinner].name;
+
+          $('tossDecisionBox').classList.remove('hidden');
+          if (teamAWon || !state.teams[1].isAI) {
+            $('tossResultText').textContent = `It's ${result}! ${winnerName} won the toss — choose your side:`;
+            $('tossDecisionBtns').classList.remove('hidden');
+            $('btnProceedAfterAIToss').classList.add('hidden');
+          } else {
+            const aiChoice = Math.random() < 0.55 ? 'bat' : 'bowl';
+            state._aiTossChoice = aiChoice;
+            $('tossResultText').textContent = `It's ${result}! ${winnerName} won the toss and elected to ${aiChoice === 'bat' ? 'BAT' : 'BOWL'} first.`;
+            $('tossDecisionBtns').classList.add('hidden');
+            $('btnProceedAfterAIToss').classList.remove('hidden');
+          }
+        }, 1050);
+      }
+
+      function beginInningsOne(winnerChoice) {
+        let batIdx, bowlIdx;
+        if (winnerChoice === 'bat') {
+          batIdx = state.tossWinner;
+          bowlIdx = 1 - state.tossWinner;
+        } else {
+          bowlIdx = state.tossWinner;
+          batIdx = 1 - state.tossWinner;
+        }
+        state.inningsNum = 1;
+        state.inningsData[0] = createInnings(batIdx, bowlIdx, null);
+        state.phase = 'match';
+        resetArenaState();
+        switchView('match');
+        $('matchModeBadge').textContent = `${state.format.toUpperCase()} • ${state.opponentMode === 'pvp' ? 'Room ' + state.roomCode : 'Solo vs AI'}`;
+        promptNextOverBowler();
+      }
+
+      function beginInningsTwo() {
+        const first = state.inningsData[0];
+        const target = first.runs + 1;
+        state.inningsNum = 2;
+        state.inningsData[1] = createInnings(first.bowlIdx, first.batIdx, target);
+        state.phase = 'match';
+        resetArenaState();
+        switchView('match');
+        promptNextOverBowler();
+      }
+
+      // ==================== BOWLER SELECTION ====================
+      function getEligibleBowlers(inn) {
+        const available = [];
+        inn.bowlers.forEach((b, idx) => {
+          if (b.balls < state.maxBowlerOvers * 6) available.push(idx);
+        });
+        const nonConsecutive = available.filter((idx) => idx !== inn.lastBowlerIdx);
+        return nonConsecutive.length > 0 ? nonConsecutive : available;
+      }
+
+      function promptNextOverBowler() {
+        const inn = curInn();
+        const overNumber = Math.floor(inn.balls / 6) + 1;
+        const bowlingTeam = state.teams[inn.bowlIdx];
+        const eligible = getEligibleBowlers(inn);
+
+        // In 1v1 or AI bowling, auto-pick the only/best bowler
+        if (bowlingTeam.isAI || eligible.length === 1) {
+          eligible.sort((a, b) => inn.bowlers[a].balls - inn.bowlers[b].balls || (Math.random() - 0.5));
+          inn.activeBowlerIdx = eligible[0];
+          inn.thisOver = [];
+          state.awaitingBowlerChoice = false;
+          setCommentary(`Over ${overNumber}: ${inn.bowlers[inn.activeBowlerIdx].name} comes into the attack.`);
+          prepareNextBall();
+          return;
+        }
+
+        state.awaitingBowlerChoice = true;
+        $('modalBowlerTitle').textContent = `${bowlingTeam.name} — Choose Bowler for Over ${overNumber}`;
+        const list = $('bowlerChoiceList');
+        list.innerHTML = '';
+
+        inn.bowlers.forEach((b, idx) => {
+          const canBowl = eligible.includes(idx);
+          const quotaFull = b.balls >= state.maxBowlerOvers * 6;
+          const bowledLast = idx === inn.lastBowlerIdx && !quotaFull && !canBowl;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.disabled = !canBowl;
+          btn.className = canBowl
+            ? 'w-full flex items-center justify-between px-4 py-3 rounded-xl bg-slate-900 hover:bg-emerald-500/20 border border-slate-700 hover:border-emerald-400 transition text-left'
+            : 'w-full flex items-center justify-between px-4 py-3 rounded-xl bg-slate-950/60 border border-slate-800/80 opacity-45 cursor-not-allowed text-left';
+
+          const statusTag = quotaFull
+            ? '<span class="text-[11px] font-bold text-rose-400">2/2 Quota Full</span>'
+            : bowledLast
+              ? '<span class="text-[11px] font-bold text-amber-400">Bowled Last Over</span>'
+              : `<span class="text-[11px] font-bold text-emerald-400">${formatOvers(b.balls)} / 2.0 ov</span>`;
+
+          btn.innerHTML = `
+            <div>
+              <div class="text-sm font-bold text-white">${b.name}</div>
+              <div class="text-[11px] text-slate-400 tabular">${b.wickets} wkts &bull; ${b.runs} runs</div>
+            </div>
+            ${statusTag}
+          `;
+          if (canBowl) {
+            btn.addEventListener('click', () => {
+              Sound.click();
+              inn.activeBowlerIdx = idx;
+              inn.thisOver = [];
+              state.awaitingBowlerChoice = false;
+              $('modalBowler').classList.add('hidden');
+              setCommentary(`Over ${overNumber}: ${b.name} takes the ball.`);
+              prepareNextBall();
+            });
+          }
+          list.appendChild(btn);
+        });
+
+        renderMatchHUD();
+        $('modalBowler').classList.remove('hidden');
+      }
+
+      // ==================== BALL RESOLUTION ====================
+      function setCommentary(text) {
+        $('commentaryText').textContent = text;
+      }
+
+      function setFingerButtonsEnabled(enabled) {
+        document.querySelectorAll('#fingerButtonsGrid button').forEach((btn) => {
+          btn.disabled = !enabled;
+        });
+      }
+
+      function resetArenaState() {
+        state.anim.mode = 'idle';
+        state.anim.batterFinger = 0;
+        state.anim.bowlerFinger = 0;
+        state.anim.isOut = false;
+        state.anim.shakeIntensity = 0;
+        $('arenaOutcomeBanner').classList.add('hidden');
+        $('hudBatterPick').classList.add('hidden');
+        $('hudBowlerPick').classList.add('hidden');
+        Arena3D.setPose(0, 0, false);
+      }
+
+      function prepareNextBall() {
+        const inn = curInn();
+        state.pvpStep = 'batter';
+        state.pendingBatterPick = null;
+        $('pvpHandoffBox').classList.add('hidden');
+        $('fingerButtonsGrid').classList.remove('hidden');
+        setFingerButtonsEnabled(true);
+        renderMatchHUD();
+
+        const batTeam = state.teams[inn.batIdx];
+        const batter = inn.batters[inn.activeBatterIdx];
+        const bowler = inn.bowlers[inn.activeBowlerIdx];
+
+        if (state.opponentMode === 'pvp') {
+          $('turnPromptTitle').textContent = `${batter.name} (${batTeam.name}) — Secret Batting Pick`;
+          $('turnPromptSub').textContent = 'Pick 1 to 6 while the bowler looks away. Your choice stays hidden!';
+          $('turnRoleChip').textContent = 'BATTER PICK';
+          $('turnRoleChip').className = 'px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-xs font-bold shrink-0';
+        } else if (!batTeam.isAI) {
+          $('turnPromptTitle').textContent = `${batter.name} — Pick Your Shot (1 to 6)`;
+          $('turnPromptSub').textContent = `Facing ${bowler.name}. Match their finger and you're OUT!`;
+          $('turnRoleChip').textContent = 'BATTING';
+          $('turnRoleChip').className = 'px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-xs font-bold shrink-0';
+        } else {
+          $('turnPromptTitle').textContent = `${bowler.name} — Pick Your Delivery (1 to 6)`;
+          $('turnPromptSub').textContent = `Match ${batter.name}'s finger to take a WICKET!`;
+          $('turnRoleChip').textContent = 'BOWLING';
+          $('turnRoleChip').className = 'px-2.5 py-1 rounded-lg bg-amber-500/20 text-amber-300 border border-amber-500/40 text-xs font-bold shrink-0';
+        }
+      }
+
+      function pickAIFinger(isAIBatting) {
+        const recent = state.aiHistory.slice(-4);
+        if (!isAIBatting && recent.length >= 2 && Math.random() < 0.28) {
+          return recent[recent.length - 1];
+        }
+        if (isAIBatting) {
+          const weights = [10, 14, 15, 22, 16, 23];
+          const total = weights.reduce((a, b) => a + b, 0);
+          let r = Math.random() * total;
+          for (let i = 0; i < 6; i++) {
+            r -= weights[i];
+            if (r <= 0) return i + 1;
+          }
+        }
+        return Math.floor(Math.random() * 6) + 1;
+      }
+
+      function handleFingerClick(num) {
+        if (state.phase !== 'match' || state.animating || state.awaitingBowlerChoice) return;
+        const inn = curInn();
+        Sound.click();
+
+        if (state.opponentMode === 'pvp') {
+          if (state.pvpStep === 'batter') {
+            state.pendingBatterPick = num;
+            state.pvpStep = 'handoff';
+            $('fingerButtonsGrid').classList.add('hidden');
+            $('pvpHandoffBox').classList.remove('hidden');
+            const batter = inn.batters[inn.activeBatterIdx];
+            const bowler = inn.bowlers[inn.activeBowlerIdx];
+            $('pvpHandoffTitle').textContent = `${batter.name} locked in their finger!`;
+            $('pvpHandoffSub').textContent = `Pass to ${bowler.name} (${state.teams[inn.bowlIdx].name}) and tap Ready.`;
+            return;
+          } else if (state.pvpStep === 'bowler') {
+            resolveBall(state.pendingBatterPick, num);
+            return;
+          }
+        } else {
+          state.aiHistory.push(num);
+          const userIsBatting = !state.teams[inn.batIdx].isAI;
+          const aiPick = pickAIFinger(!userIsBatting);
+          const batterPick = userIsBatting ? num : aiPick;
+          const bowlerPick = userIsBatting ? aiPick : num;
+          resolveBall(batterPick, bowlerPick);
+        }
+      }
+
+      function showOutcomeBanner(text, colorHex) {
+        const el = $('arenaOutcomeBanner');
+        el.textContent = text;
+        el.style.borderColor = colorHex;
+        el.style.color = colorHex;
+        el.classList.remove('hidden', 'outcome-pop');
+        void el.offsetWidth;
+        el.classList.add('outcome-pop');
+      }
+
+      function resolveBall(batterPick, bowlerPick) {
+        state.animating = true;
+        setFingerButtonsEnabled(false);
+
+        const inn = curInn();
+        const batter = inn.batters[inn.activeBatterIdx];
+        const bowler = inn.bowlers[inn.activeBowlerIdx];
+        const isOut = batterPick === bowlerPick;
+
+        state.anim.mode = 'shake';
+        state.anim.startTime = performance.now();
+        state.anim.batterFinger = batterPick;
+        state.anim.bowlerFinger = bowlerPick;
+        state.anim.isOut = isOut;
+        $('hudBatterPick').classList.add('hidden');
+        $('hudBowlerPick').classList.add('hidden');
+        showOutcomeBanner('SHOW!', '#e2e8f0');
+        Arena3D.setPose(0, 0, false);
+
+        setTimeout(() => {
+          state.anim.mode = 'reveal';
+          state.anim.startTime = performance.now();
+          Arena3D.setPose(batterPick, bowlerPick, isOut);
+
+          $('hudBatterPick').textContent = String(batterPick);
+          $('hudBowlerPick').textContent = String(bowlerPick);
+          $('hudBatterPick').classList.remove('hidden');
+          $('hudBowlerPick').classList.remove('hidden');
+
+          inn.balls += 1;
+          batter.balls += 1;
+          bowler.balls += 1;
+
+          if (isOut) {
+            Sound.wicket();
+            inn.wickets += 1;
+            batter.out = true;
+            batter.dismissedBy = bowler.name;
+            bowler.wickets += 1;
+            inn.thisOver.push('W');
+            state.anim.shakeIntensity = 0.25;
+            showOutcomeBanner('OUT! HOWZAT!', '#f43f5e');
+            Arena3D.burst(0xf43f5e, 45);
+            setCommentary(`WICKET! Both showed ${batterPick} — ${batter.name} is OUT! Bowled by ${bowler.name}.`);
+          } else {
+            Sound.run(batterPick);
+            inn.runs += batterPick;
+            batter.runs += batterPick;
+            bowler.runs += batterPick;
+            if (batterPick === 4) batter.fours += 1;
+            if (batterPick === 6) batter.sixes += 1;
+            inn.thisOver.push(String(batterPick));
+
+            if (batterPick === 6) {
+              state.anim.shakeIntensity = 0.16;
+              showOutcomeBanner('SIXER! +6', '#fbbf24');
+              Arena3D.burst(0xfbbf24, 50);
+              setCommentary(`MASSIVE SIX! ${batter.name} threw 6 vs ${bowler.name}'s ${bowlerPick}!`);
+            } else if (batterPick === 4) {
+              state.anim.shakeIntensity = 0.09;
+              showOutcomeBanner('FOUR! +4', '#34d399');
+              Arena3D.burst(0x34d399, 32);
+              setCommentary(`CRACKING FOUR! ${batter.name} threw 4 vs ${bowler.name}'s ${bowlerPick}.`);
+            } else {
+              state.anim.shakeIntensity = 0;
+              showOutcomeBanner(`+${batterPick} RUN${batterPick > 1 ? 'S' : ''}`, '#38bdf8');
+              Arena3D.burst(0x38bdf8, 18);
+              setCommentary(`${batter.name} scores ${batterPick} (picked ${batterPick}, ${bowler.name} bowled ${bowlerPick}).`);
+            }
+          }
+
+          renderMatchHUD();
+
+          setTimeout(() => {
+            state.animating = false;
+            const targetReached = inn.target !== null && inn.runs >= inn.target;
+            const allOut = inn.wickets >= state.maxWickets;
+            const oversDone = inn.balls >= state.maxBalls;
+
+            if (targetReached || allOut || oversDone) {
+              endCurrentInnings();
+              return;
+            }
+
+            if (isOut) {
+              inn.activeBatterIdx += 1;
+              Arena3D.resetStumps();
+            }
+
+            if (inn.balls % 6 === 0) {
+              inn.lastBowlerIdx = inn.activeBowlerIdx;
+              promptNextOverBowler();
+            } else {
+              prepareNextBall();
+            }
+          }, 1050);
+        }, 420);
+      }
+
+      // ==================== INNINGS BREAK & MATCH RESULT ====================
+      function endCurrentInnings() {
+        const inn = curInn();
+        if (state.inningsNum === 1) {
+          state.phase = 'inningsBreak';
+          const batTeam = state.teams[inn.batIdx].name;
+          const chaseTeam = state.teams[inn.bowlIdx].name;
+          const target = inn.runs + 1;
+
+          $('summaryBadge').textContent = 'Innings Break';
+          $('summaryHeadline').textContent = `${batTeam} finished on ${inn.runs} / ${inn.wickets} (${formatOvers(inn.balls)} ov)`;
+          $('summarySubtext').textContent = `Roles switch now! ${chaseTeam} need ${target} runs in ${state.maxOvers} overs to win.`;
+          $('motmBanner').classList.add('hidden');
+          $('btnStartSecondInnings').classList.remove('hidden');
+          $('btnRematch').classList.add('hidden');
+          $('btnBackToLobby').classList.add('hidden');
+
+          $('summaryScorecards').innerHTML = buildScorecardHTML(inn, '1st Innings');
+          switchView('summary');
+        } else {
+          finishMatch();
+        }
+      }
+
+      function finishMatch() {
+        state.phase = 'finished';
+        Sound.win();
+        const inn1 = state.inningsData[0];
+        const inn2 = state.inningsData[1];
+        const team1 = state.teams[inn1.batIdx];
+        const team2 = state.teams[inn2.batIdx];
+
+        let headline = '';
+        let subtext = '';
+        let userWon = false;
+
+        if (inn2.runs >= inn2.target) {
+          const wktsLeft = state.maxWickets - inn2.wickets;
+          headline = `${team2.name} Win by ${wktsLeft} Wicket${wktsLeft > 1 ? 's' : ''}!`;
+          subtext = `${team2.name} chased down ${inn2.target} in ${formatOvers(inn2.balls)} overs.`;
+          userWon = inn2.batIdx === 0;
+        } else if (inn1.runs > inn2.runs) {
+          const margin = inn1.runs - inn2.runs;
+          headline = `${team1.name} Win by ${margin} Run${margin > 1 ? 's' : ''}!`;
+          subtext = `${team1.name} defended ${inn1.runs}/${inn1.wickets} to clinch the match.`;
+          userWon = inn1.batIdx === 0;
+        } else {
+          headline = `Match Tied! (${inn1.runs} - ${inn2.runs})`;
+          subtext = 'Both sides finished dead level after a thriller!';
+        }
+
+        const perfMap = {};
+        [inn1, inn2].forEach((inn) => {
+          const bTeam = state.teams[inn.batIdx].name;
+          const bwTeam = state.teams[inn.bowlIdx].name;
+          inn.batters.forEach((p) => {
+            const key = `${p.name} (${bTeam})`;
+            if (!perfMap[key]) perfMap[key] = { label: key, pts: 0, runs: 0, wkts: 0 };
+            perfMap[key].runs += p.runs;
+            perfMap[key].pts += p.runs;
+          });
+          inn.bowlers.forEach((p) => {
+            const key = `${p.name} (${bwTeam})`;
+            if (!perfMap[key]) perfMap[key] = { label: key, pts: 0, runs: 0, wkts: 0 };
+            perfMap[key].wkts += p.wickets;
+            perfMap[key].pts += p.wickets * 16;
+          });
+        });
+        const motm = Object.values(perfMap).sort((a, b) => b.pts - a.pts)[0];
+
+        careerStats.matches += 1;
+        if (userWon) careerStats.wins += 1;
+        const userScore = inn1.batIdx === 0 ? inn1.runs : inn2.runs;
+        if (userScore > careerStats.highScore) careerStats.highScore = userScore;
+        writeJSON(KEYS.stats, careerStats);
+        renderCareerStats();
+
+        $('summaryBadge').textContent = 'Full Time — Match Result';
+        $('summaryHeadline').textContent = headline;
+        $('summarySubtext').textContent = subtext;
+        if (motm) {
+          $('motmBanner').textContent = `Player of the Match: ${motm.label} — ${motm.runs} runs, ${motm.wkts} wkt${motm.wkts === 1 ? '' : 's'}`;
+          $('motmBanner').classList.remove('hidden');
+        }
+
+        $('btnStartSecondInnings').classList.add('hidden');
+        $('btnRematch').classList.remove('hidden');
+        $('btnBackToLobby').classList.remove('hidden');
+
+        $('summaryScorecards').innerHTML =
+          buildScorecardHTML(inn1, '1st Innings') +
+          buildScorecardHTML(inn2, '2nd Innings');
+
+        switchView('summary');
+      }
+
+      // ==================== HUD & SCORECARD RENDERING ====================
+      function renderMatchHUD() {
+        const inn = curInn();
+        if (!inn) return;
+
+        $('inningsBadge').textContent = state.inningsNum === 1 ? '1st Inn' : '2nd Inn';
+        $('batTeamTitle').textContent = state.teams[inn.batIdx].name;
+        $('scoreDisplay').textContent = `${inn.runs} / ${inn.wickets}`;
+        $('oversDisplay').textContent = formatOvers(inn.balls);
+        $('maxOversDisplay').textContent = state.maxOvers.toFixed(1);
+        const crr = inn.balls > 0 ? (inn.runs / (inn.balls / 6)).toFixed(2) : '0.00';
+        $('crrDisplay').textContent = crr;
+
+        if (inn.target !== null) {
+          $('chaseInfoBox').classList.remove('hidden');
+          $('firstInnBadge').classList.add('hidden');
+          $('targetDisplay').textContent = inn.target;
+          const need = Math.max(0, inn.target - inn.runs);
+          const remBalls = Math.max(0, state.maxBalls - inn.balls);
+          $('needDisplay').textContent = `Need ${need} off ${remBalls} ball${remBalls === 1 ? '' : 's'}`;
+        } else {
+          $('chaseInfoBox').classList.add('hidden');
+          $('firstInnBadge').classList.remove('hidden');
+          $('wicketsLeftDisplay').textContent = `${state.maxWickets - inn.wickets} of ${state.maxWickets}`;
+        }
+
+        const batter = inn.batters[Math.min(inn.activeBatterIdx, inn.batters.length - 1)];
+        $('activeBatterName').textContent = batter.name;
+        $('hudBatterLabel').textContent = `${batter.name} (Bat)`;
+        $('activeBatterStats').textContent = `${batter.runs} (${batter.balls})`;
+
+        const dots = $('batterOrderDots');
+        dots.innerHTML = '';
+        inn.batters.forEach((b, idx) => {
+          const d = document.createElement('span');
+          d.title = b.name;
+          if (b.out) d.className = 'w-2.5 h-2.5 rounded-full bg-rose-500';
+          else if (idx === inn.activeBatterIdx) d.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 ring-2 ring-emerald-400/40';
+          else d.className = 'w-2.5 h-2.5 rounded-full bg-slate-700';
+          dots.appendChild(d);
+        });
+
+        if (inn.activeBowlerIdx >= 0) {
+          const bowler = inn.bowlers[inn.activeBowlerIdx];
+          $('activeBowlerName').textContent = bowler.name;
+          $('hudBowlerLabel').textContent = `${bowler.name} (Bowl)`;
+          $('activeBowlerStats').textContent = `${bowler.wickets}-${bowler.runs} (${formatOvers(bowler.balls)}/${state.maxBowlerOvers})`;
+        }
+
+        const overWrap = $('thisOverPills');
+        overWrap.innerHTML = '';
+        for (let i = 0; i < 6; i++) {
+          const val = inn.thisOver[i];
+          const pill = document.createElement('span');
+          if (!val) {
+            pill.className = 'w-6 h-6 rounded-full bg-slate-900 border border-slate-700 text-[11px] flex items-center justify-center text-slate-600';
+            pill.textContent = '•';
+          } else if (val === 'W') {
+            pill.className = 'w-6 h-6 rounded-full bg-rose-500 text-white font-black text-xs flex items-center justify-center';
+            pill.textContent = 'W';
+          } else if (val === '6') {
+            pill.className = 'w-6 h-6 rounded-full bg-amber-400 text-slate-950 font-black text-xs flex items-center justify-center';
+            pill.textContent = '6';
+          } else if (val === '4') {
+            pill.className = 'w-6 h-6 rounded-full bg-emerald-400 text-slate-950 font-black text-xs flex items-center justify-center';
+            pill.textContent = '4';
+          } else {
+            pill.className = 'w-6 h-6 rounded-full bg-slate-800 border border-slate-600 text-slate-100 font-bold text-xs flex items-center justify-center';
+            pill.textContent = val;
+          }
+          overWrap.appendChild(pill);
+        }
+      }
+
+      function buildScorecardHTML(inn, label) {
+        if (!inn) return '';
+        const batTeam = state.teams[inn.batIdx].name;
+        const bowlTeam = state.teams[inn.bowlIdx].name;
+
+        const batRows = inn.batters.map((b, idx) => {
+          const sr = b.balls > 0 ? ((b.runs / b.balls) * 100).toFixed(0) : '0';
+          const status = b.out
+            ? `<span class="text-rose-400">b ${b.dismissedBy}</span>`
+            : idx === inn.activeBatterIdx && inn.wickets < state.maxWickets
+              ? '<span class="text-emerald-400">not out*</span>'
+              : b.balls > 0
+                ? '<span class="text-emerald-400">not out</span>'
+                : '<span class="text-slate-500">yet to bat</span>';
+          return `
+            <tr class="border-t border-slate-800/80 text-xs">
+              <td class="py-2 pr-2 font-semibold text-white">${b.name}<div class="text-[10px] font-normal">${status}</div></td>
+              <td class="py-2 px-1.5 text-right font-bold text-emerald-300 tabular">${b.runs}</td>
+              <td class="py-2 px-1.5 text-right text-slate-300 tabular">${b.balls}</td>
+              <td class="py-2 px-1.5 text-right text-slate-400 tabular">${b.fours}/${b.sixes}</td>
+              <td class="py-2 pl-1.5 text-right text-slate-400 tabular">${sr}</td>
+            </tr>
+          `;
+        }).join('');
+
+        const bowlRows = inn.bowlers.map((b) => {
+          const econ = b.balls > 0 ? (b.runs / (b.balls / 6)).toFixed(1) : '0.0';
+          return `
+            <tr class="border-t border-slate-800/80 text-xs">
+              <td class="py-2 pr-2 font-semibold text-white">${b.name}</td>
+              <td class="py-2 px-1.5 text-right text-slate-300 tabular">${formatOvers(b.balls)}/${state.maxBowlerOvers}</td>
+              <td class="py-2 px-1.5 text-right text-slate-300 tabular">${b.runs}</td>
+              <td class="py-2 px-1.5 text-right font-bold text-amber-300 tabular">${b.wickets}</td>
+              <td class="py-2 pl-1.5 text-right text-slate-400 tabular">${econ}</td>
+            </tr>
+          `;
+        }).join('');
+
+        return `
+          <div class="glass rounded-2xl p-4 space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-2.5">
+              <div>
+                <div class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">${label}</div>
+                <div class="text-base font-extrabold text-white">${batTeam}</div>
+              </div>
+              <div class="text-right tabular">
+                <div class="text-lg font-black text-emerald-400">${inn.runs} / ${inn.wickets}</div>
+                <div class="text-[11px] text-slate-400">${formatOvers(inn.balls)} overs</div>
+              </div>
+            </div>
+            <div>
+              <table class="w-full">
+                <thead>
+                  <tr class="text-[10px] uppercase tracking-wider text-slate-400">
+                    <th class="text-left pb-1.5">Batter</th>
+                    <th class="text-right pb-1.5 px-1.5">R</th>
+                    <th class="text-right pb-1.5 px-1.5">B</th>
+                    <th class="text-right pb-1.5 px-1.5">4s/6s</th>
+                    <th class="text-right pb-1.5 pl-1.5">SR</th>
+                  </tr>
+                </thead>
+                <tbody>${batRows}</tbody>
+              </table>
+            </div>
+            <div class="pt-2 border-t border-slate-800/70">
+              <div class="text-[11px] font-bold uppercase tracking-wider text-amber-400 mb-1.5">Bowling &mdash; ${bowlTeam}</div>
+              <table class="w-full">
+                <thead>
+                  <tr class="text-[10px] uppercase tracking-wider text-slate-400">
+                    <th class="text-left pb-1.5">Bowler</th>
+                    <th class="text-right pb-1.5 px-1.5">Ov</th>
+                    <th class="text-right pb-1.5 px-1.5">R</th>
+                    <th class="text-right pb-1.5 px-1.5">W</th>
+                    <th class="text-right pb-1.5 pl-1.5">Econ</th>
+                  </tr>
+                </thead>
+                <tbody>${bowlRows}</tbody>
+              </table>
+            </div>
+          </div>
+        `;
+      }
+
+      // ==================== THREE.JS 3D STADIUM & ARTICULATED HANDS ====================
+      const Arena3D = {
+        ready: false,
+        use3D: false,
+        renderer: null,
+        scene: null,
+        camera: null,
+        leftHand: null,
+        rightHand: null,
+        stumps: [],
+        bails: [],
+        particles: [],
+        targetPoseL: 0,
+        targetPoseR: 0,
+        shattered: false,
+        rafId: null,
+
+        init() {
+          const canvas = $('arenaCanvas');
+          if (!canvas) return;
+          try {
+            if (typeof THREE === 'undefined') throw new Error('Three.js missing');
+            this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
+            this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+            this.renderer.shadowMap.enabled = true;
+            this.use3D = true;
+            $('rendererTag').textContent = 'WebGL 3D';
+            this.buildScene();
+          } catch (err) {
+            this.use3D = false;
+            $('rendererTag').textContent = '2D Fallback';
+          }
+          this.ready = true;
+          this.resize();
+          if (this.rafId) cancelAnimationFrame(this.rafId);
+          this.loop(performance.now());
+        },
+
+        buildScene() {
+          const scene = new THREE.Scene();
+          scene.background = new THREE.Color(0x071022);
+          scene.fog = new THREE.FogExp2(0x071022, 0.032);
+          this.scene = scene;
+
+          const camera = new THREE.PerspectiveCamera(42, 2, 0.1, 100);
+          camera.position.set(0, 2.7, 9.2);
+          camera.lookAt(0, 1.1, 0);
+          this.camera = camera;
+
+          // Lighting
+          scene.add(new THREE.AmbientLight(0x8aa8d8, 0.72));
+          const keyLight = new THREE.DirectionalLight(0xffffff, 1.15);
+          keyLight.position.set(5, 11, 8);
+          scene.add(keyLight);
+
+          const emeraldLight = new THREE.PointLight(0x10b981, 1.4, 18);
+          emeraldLight.position.set(-5, 3, 4);
+          scene.add(emeraldLight);
+
+          const amberLight = new THREE.PointLight(0xf59e0b, 1.4, 18);
+          amberLight.position.set(5, 3, 4);
+          scene.add(amberLight);
+
+          // Stadium Outfield Turf
+          const turfGeo = new THREE.CircleGeometry(28, 48);
+          const turfMat = new THREE.MeshStandardMaterial({ color: 0x065f46, roughness: 0.88 });
+          const turf = new THREE.Mesh(turfGeo, turfMat);
+          turf.rotation.x = -Math.PI / 2;
+          turf.position.y = -0.2;
+          scene.add(turf);
+
+          // Inner turf ring
+          const ringGeo = new THREE.RingGeometry(6.8, 7.05, 48);
+          const ringMat = new THREE.MeshBasicMaterial({ color: 0x34d399, side: THREE.DoubleSide, transparent: true, opacity: 0.45 });
+          const ring = new THREE.Mesh(ringGeo, ringMat);
+          ring.rotation.x = -Math.PI / 2;
+          ring.position.y = -0.18;
+          scene.add(ring);
+
+          // Cricket Pitch Strip
+          const pitchGeo = new THREE.BoxGeometry(3.2, 0.06, 12);
+          const pitchMat = new THREE.MeshStandardMaterial({ color: 0xd4b282, roughness: 0.92 });
+          const pitch = new THREE.Mesh(pitchGeo, pitchMat);
+          pitch.position.set(0, -0.19, -1);
+          scene.add(pitch);
+
+          // Crease line
+          const creaseGeo = new THREE.BoxGeometry(3.22, 0.07, 0.09);
+          const creaseMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+          const crease = new THREE.Mesh(creaseGeo, creaseMat);
+          crease.position.set(0, -0.18, 0.5);
+          scene.add(crease);
+
+          // Curved Stadium Bowl Stands
+          const standMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.85, side: THREE.DoubleSide });
+          const standGeo = new THREE.CylinderGeometry(18, 15, 5.5, 36, 1, true, Math.PI * 0.72, Math.PI * 1.56);
+          const stands = new THREE.Mesh(standGeo, standMat);
+          stands.position.set(0, 2.3, -2);
+          scene.add(stands);
+
+          // Glowing Crowd Lights Dot Ring
+          const crowdGeo = new THREE.BufferGeometry();
+          const crowdPos = [];
+          const crowdCol = [];
+          const palette = [new THREE.Color(0x34d399), new THREE.Color(0xfbbf24), new THREE.Color(0x38bdf8), new THREE.Color(0xf8fafc)];
+          for (let i = 0; i < 240; i++) {
+            const ang = Math.PI * 0.75 + Math.random() * Math.PI * 1.5;
+            const r = 15.2 + Math.random() * 2.2;
+            const y = 0.6 + Math.random() * 4.0;
+            crowdPos.push(Math.sin(ang) * r, y, Math.cos(ang) * r - 2);
+            const c = palette[i % palette.length];
+            crowdCol.push(c.r, c.g, c.b);
+          }
+          crowdGeo.setAttribute('position', new THREE.Float32BufferAttribute(crowdPos, 3));
+          crowdGeo.setAttribute('color', new THREE.Float32BufferAttribute(crowdCol, 3));
+          const crowdPts = new THREE.Points(crowdGeo, new THREE.PointsMaterial({ size: 0.22, vertexColors: true, transparent: true, opacity: 0.85 }));
+          scene.add(crowdPts);
+
+          // 4 Stadium Floodlight Towers
+          [[-9.5, -10.5], [9.5, -10.5], [-13.5, -4], [13.5, -4]].forEach(([tx, tz]) => {
+            const pole = new THREE.Mesh(
+              new THREE.CylinderGeometry(0.14, 0.2, 10, 8),
+              new THREE.MeshStandardMaterial({ color: 0x475569 })
+            );
+            pole.position.set(tx, 4.8, tz);
+            scene.add(pole);
+
+            const head = new THREE.Mesh(
+              new THREE.BoxGeometry(1.7, 0.75, 0.3),
+              new THREE.MeshBasicMaterial({ color: 0xf8fafc })
+            );
+            head.position.set(tx, 9.7, tz);
+            head.lookAt(0, 0, 0);
+            scene.add(head);
+          });
+
+          // 3D Wooden Stumps + Golden Bails
+          const stumpMat = new THREE.MeshStandardMaterial({ color: 0xe2c08d, roughness: 0.55 });
+          const bailMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.35, metalness: 0.3 });
+          this.stumps = [-0.36, 0, 0.36].map((sx) => {
+            const mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.45, 12), stumpMat);
+            mesh.position.set(sx, 0.55, -0.9);
+            scene.add(mesh);
+            return { mesh, baseX: sx, baseY: 0.55, baseZ: -0.9, vx: 0, vy: 0, vz: 0, rx: 0, rz: 0 };
+          });
+          this.bails = [-0.18, 0.18].map((bx) => {
+            const mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.32, 8), bailMat);
+            mesh.rotation.z = Math.PI / 2;
+            mesh.position.set(bx, 1.31, -0.9);
+            scene.add(mesh);
+            return { mesh, baseX: bx, baseY: 1.31, baseZ: -0.9, vx: 0, vy: 0, vz: 0, rx: 0, ry: 0 };
+          });
+
+          // Two Articulated 3D Hands (Left = Batter, Right = Bowler)
+          this.leftHand = this.create3DHand(0x10b981, false);
+          this.leftHand.root.position.set(-2.65, 1.35, 2.2);
+          this.leftHand.root.rotation.y = 0.32;
+          scene.add(this.leftHand.root);
+
+          this.rightHand = this.create3DHand(0xf59e0b, true);
+          this.rightHand.root.position.set(2.65, 1.35, 2.2);
+          this.rightHand.root.rotation.y = -0.32;
+          scene.add(this.rightHand.root);
+        },
+
+        create3DHand(cuffHex, mirrored) {
+          const root = new THREE.Group();
+          const skinMat = new THREE.MeshStandardMaterial({ color: 0xf1be96, roughness: 0.52, metalness: 0.04 });
+          const cuffMat = new THREE.MeshStandardMaterial({ color: cuffHex, roughness: 0.35, metalness: 0.25 });
+
+          // Forearm / Wrist Cuff
+          const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.5, 0.7, 16), cuffMat);
+          cuff.position.set(0, -1.05, 0);
+          root.add(cuff);
+
+          // Palm
+          const palm = new THREE.Mesh(new THREE.BoxGeometry(1.32, 1.25, 0.44), skinMat);
+          palm.position.set(0, -0.1, 0);
+          root.add(palm);
+
+          // Helper to build a hinged 3D finger
+          function makeFinger(x, y, len, radius) {
+            const pivot = new THREE.Group();
+            pivot.position.set(x, y, 0);
+            const seg = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.88, radius, len, 12), skinMat);
+            seg.position.set(0, len / 2, 0);
+            const tip = new THREE.Mesh(new THREE.SphereGeometry(radius * 0.88, 12, 10), skinMat);
+            tip.position.set(0, len, 0);
+            pivot.add(seg, tip);
+            root.add(pivot);
+            return pivot;
+          }
+
+          const index = makeFinger(-0.46, 0.5, 0.96, 0.145);
+          const middle = makeFinger(-0.15, 0.52, 1.08, 0.15);
+          const ring = makeFinger(0.16, 0.5, 0.98, 0.145);
+          const pinky = makeFinger(0.47, 0.45, 0.78, 0.125);
+
+          // Thumb pivot on side of palm
+          const thumbPivot = new THREE.Group();
+          thumbPivot.position.set(-0.68, -0.12, 0.08);
+          const thumbSeg = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.82, 12), skinMat);
+          thumbSeg.position.set(0, 0.41, 0);
+          const thumbTip = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 10), skinMat);
+          thumbTip.position.set(0, 0.82, 0);
+          thumbPivot.add(thumbSeg, thumbTip);
+          root.add(thumbPivot);
+
+          if (mirrored) root.scale.x = -1;
+
+          return {
+            root,
+            cuffMat,
+            fingers: { index, middle, ring, pinky, thumb: thumbPivot }
+          };
+        },
+
+        getFingerTargets(num) {
+          // 0 = fist | 1..5 = 1..5 raised | 6 = classic thumbs-up!
+          const raised = -0.05;
+          const curled = 1.65;
+          return {
+            index: (num >= 1 && num <= 5) ? raised : curled,
+            middle: (num >= 2 && num <= 5) ? raised : curled,
+            ring: (num >= 3 && num <= 5) ? raised : curled,
+            pinky: (num >= 4 && num <= 5) ? raised : curled,
+            thumbZ: num === 6 ? 0.12 : num === 5 ? 0.65 : -0.75,
+            thumbX: num === 6 ? 0.05 : num === 5 ? 0.1 : 1.05
+          };
+        },
+
+        setPose(batterFinger, bowlerFinger, isOut) {
+          this.targetPoseL = batterFinger;
+          this.targetPoseR = bowlerFinger;
+          if (isOut && this.use3D) {
+            this.shattered = true;
+            this.stumps.forEach((s, i) => {
+              const dir = i === 0 ? -1 : i === 2 ? 1 : 0.25;
+              s.vx = dir * 0.06;
+              s.vy = 0.07 + Math.random() * 0.04;
+              s.vz = -0.05;
+              s.rx = (Math.random() - 0.5) * 0.14;
+              s.rz = dir * 0.12;
+            });
+            this.bails.forEach((b, i) => {
+              const dir = i === 0 ? -1 : 1;
+              b.vx = dir * 0.11;
+              b.vy = 0.14;
+              b.vz = 0.04;
+              b.rx = 0.22;
+              b.ry = dir * 0.25;
+            });
+          }
+        },
+
+        resetStumps() {
+          this.shattered = false;
+          this.stumps.forEach((s) => {
+            s.mesh.position.set(s.baseX, s.baseY, s.baseZ);
+            s.mesh.rotation.set(0, 0, 0);
+          });
+          this.bails.forEach((b) => {
+            b.mesh.position.set(b.baseX, b.baseY, b.baseZ);
+            b.mesh.rotation.set(0, 0, Math.PI / 2);
+          });
+        },
+
+        burst(colorHex, count) {
+          if (!this.use3D || !this.scene) return;
+          const geo = new THREE.SphereGeometry(0.08, 6, 6);
+          const mat = new THREE.MeshBasicMaterial({ color: colorHex });
+          for (let i = 0; i < count; i++) {
+            const m = new THREE.Mesh(geo, mat);
+            m.position.set(0, 1.5, 1.5);
+            this.scene.add(m);
+            this.particles.push({
+              mesh: m,
+              vx: (Math.random() - 0.5) * 0.24,
+              vy: 0.08 + Math.random() * 0.18,
+              vz: (Math.random() - 0.5) * 0.16,
+              life: 1.0
+            });
+          }
+        },
+
+        resize() {
+          const wrap = $('canvasWrapper');
+          if (!wrap) return;
+          const w = Math.max(280, wrap.clientWidth);
+          const h = Math.max(220, wrap.clientHeight);
+          if (this.use3D && this.renderer && this.camera) {
+            this.renderer.setSize(w, h, false);
+            this.camera.aspect = w / h;
+            this.camera.updateProjectionMatrix();
+          } else {
+            const canvas = $('arenaCanvas');
+            canvas.width = w;
+            canvas.height = h;
+          }
+        },
+
+        updateHandPose(hand, targetNum, dt) {
+          const t = this.getFingerTargets(targetNum);
+          const lerp = Math.min(1, dt * 14);
+          ['index', 'middle', 'ring', 'pinky'].forEach((k) => {
+            hand.fingers[k].rotation.x += (t[k] - hand.fingers[k].rotation.x) * lerp;
+          });
+          hand.fingers.thumb.rotation.z += (t.thumbZ - hand.fingers.thumb.rotation.z) * lerp;
+          hand.fingers.thumb.rotation.x += (t.thumbX - hand.fingers.thumb.rotation.x) * lerp;
+        },
+
+        drawFallback2D(now) {
+          const canvas = $('arenaCanvas');
+          const ctx = canvas.getContext('2d');
+          if (!ctx) return;
+          const w = canvas.width;
+          const h = canvas.height;
+          const g = ctx.createLinearGradient(0, 0, 0, h);
+          g.addColorStop(0, '#071022');
+          g.addColorStop(0.6, '#0f1f3a');
+          g.addColorStop(0.62, '#065f46');
+          g.addColorStop(1, '#022c22');
+          ctx.fillStyle = g;
+          ctx.fillRect(0, 0, w, h);
+          ctx.fillStyle = '#e2e8f0';
+          ctx.font = '800 32px Inter, sans-serif';
+          ctx.textAlign = 'center';
+          const bob = Math.sin(now / 300) * 6;
+          ctx.fillText(this.targetPoseL ? String(this.targetPoseL) : '✊', w * 0.28, h * 0.55 + bob);
+          ctx.fillText(this.targetPoseR ? String(this.targetPoseR) : '✊', w * 0.72, h * 0.55 + bob);
+        },
+
+        loop(now) {
+          this.rafId = requestAnimationFrame((t) => this.loop(t));
+          if (state.phase !== 'match') return;
+
+          if (!this.use3D) {
+            this.drawFallback2D(now);
+            return;
+          }
+
+          const dt = Math.min(0.05, ((now - (this._lastNow || now)) / 1000) || 0.016);
+          this._lastNow = now;
+
+          // Update user wristband accent color
+          if (this.leftHand && playerProfile.color) {
+            this.leftHand.cuffMat.color.set(playerProfile.color);
+          }
+
+          // Hand bob / shake
+          let yOff = Math.sin(now / 360) * 0.08;
+          if (state.anim.mode === 'shake') {
+            const p = (now - state.anim.startTime) / 420;
+            yOff = Math.sin(p * Math.PI * 5) * 0.42;
+          }
+          this.leftHand.root.position.y = 1.35 + yOff;
+          this.rightHand.root.position.y = 1.35 + yOff;
+
+          this.updateHandPose(this.leftHand, this.targetPoseL, dt);
+          this.updateHandPose(this.rightHand, this.targetPoseR, dt);
+
+          // Camera shake on big hits / wickets
+          let camX = Math.sin(now / 2600) * 0.25;
+          let camY = 2.7;
+          if (state.anim.mode === 'reveal' && state.anim.shakeIntensity > 0) {
+            const elapsed = now - state.anim.startTime;
+            if (elapsed < 400) {
+              const mag = state.anim.shakeIntensity * (1 - elapsed / 400);
+              camX += (Math.random() - 0.5) * mag;
+              camY += (Math.random() - 0.5) * mag;
+            }
+          }
+          this.camera.position.x = camX;
+          this.camera.position.y = camY;
+          this.camera.lookAt(0, 1.1, 0);
+
+          // Shattered stumps physics
+          if (this.shattered) {
+            this.stumps.forEach((s) => {
+              s.mesh.position.x += s.vx;
+              s.mesh.position.y = Math.max(0.05, s.mesh.position.y + s.vy);
+              s.mesh.position.z += s.vz;
+              s.vy -= 0.008;
+              s.mesh.rotation.x += s.rx;
+              s.mesh.rotation.z += s.rz;
+            });
+            this.bails.forEach((b) => {
+              b.mesh.position.x += b.vx;
+              b.mesh.position.y = Math.max(0.05, b.mesh.position.y + b.vy);
+              b.mesh.position.z += b.vz;
+              b.vy -= 0.009;
+              b.mesh.rotation.x += b.rx;
+              b.mesh.rotation.y += b.ry;
+            });
+          }
+
+          // 3D Burst Particles
+          for (let i = this.particles.length - 1; i >= 0; i--) {
+            const p = this.particles[i];
+            p.mesh.position.x += p.vx;
+            p.mesh.position.y += p.vy;
+            p.mesh.position.z += p.vz;
+            p.vy -= 0.009;
+            p.life -= 0.025;
+            p.mesh.scale.setScalar(Math.max(0.01, p.life));
+            if (p.life <= 0.02) {
+              this.scene.remove(p.mesh);
+              this.particles.splice(i, 1);
+            }
+          }
+
+          this.renderer.render(this.scene, this.camera);
+        }
+      };
+
+      // ==================== PROFILE & FRIENDS MODALS ====================
+      let draftProfileColor = playerProfile.color || '#10b981';
+      let draftProfileTag = playerProfile.tag;
+
+      function openProfileModal() {
+        Sound.click();
+        $('inputPlayerName').value = playerProfile.name;
+        draftProfileColor = playerProfile.color || '#10b981';
+        draftProfileTag = playerProfile.tag;
+        updateProfilePreview();
+        updateColorSwatches();
+        $('modalProfile').classList.remove('hidden');
+      }
+
+      function updateProfilePreview() {
+        const nm = $('inputPlayerName').value.trim() || 'PLAYER';
+        $('previewPlayerId').textContent = getFullPlayerId({ name: nm, tag: draftProfileTag });
+      }
+
+      function updateColorSwatches() {
+        document.querySelectorAll('#colorPickerRow .color-swatch').forEach((btn) => {
+          const c = btn.getAttribute('data-color');
+          btn.classList.toggle('ring-2', c === draftProfileColor);
+          btn.classList.toggle('ring-white', c === draftProfileColor);
+        });
+      }
+
+      // ==================== WIRE EVENTS ====================
+      function wireEvents() {
+        // Profile modal
+        $('btnProfile').addEventListener('click', openProfileModal);
+        $('btnHeroProfile').addEventListener('click', openProfileModal);
+        $('btnCloseProfile').addEventListener('click', () => $('modalProfile').classList.add('hidden'));
+        $('inputPlayerName').addEventListener('input', updateProfilePreview);
+        $('btnRollIdTag').addEventListener('click', () => {
+          Sound.click();
+          draftProfileTag = String(Math.floor(1000 + Math.random() * 9000));
+          updateProfilePreview();
+        });
+        document.querySelectorAll('#colorPickerRow .color-swatch').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            Sound.click();
+            draftProfileColor = btn.getAttribute('data-color');
+            updateColorSwatches();
+          });
+        });
+        $('btnSaveProfile').addEventListener('click', () => {
+          Sound.click();
+          const name = $('inputPlayerName').value.trim() || 'Player';
+          playerProfile = { name, tag: draftProfileTag, color: draftProfileColor };
+          writeJSON(KEYS.profile, playerProfile);
+          renderProfileUI();
+          $('modalProfile').classList.add('hidden');
+          showToast(`Saved Player ID: ${getFullPlayerId()}`);
+        });
+        $('btnCopyMyId').addEventListener('click', () => {
+          Sound.click();
+          copyText(getFullPlayerId(), getFullPlayerId());
+        });
+
+        // Friends modal
+        const openFriends = () => {
+          Sound.click();
+          renderFriendsUI();
+          $('modalFriends').classList.remove('hidden');
+        };
+        $('btnFriends').addEventListener('click', openFriends);
+        $('btnHeroFriends').addEventListener('click', openFriends);
+        $('btnOpenFriendsFromRoom').addEventListener('click', openFriends);
+        $('btnCloseFriends').addEventListener('click', () => $('modalFriends').classList.add('hidden'));
+
+        $('btnAddFriend').addEventListener('click', () => {
+          Sound.click();
+          const name = $('inputFriendName').value.trim();
+          let fid = $('inputFriendId').value.trim().toUpperCase();
+          if (!name) {
+            showToast('Enter your friend’s name first');
+            return;
+          }
+          if (!fid) {
+            fid = name.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8) + '#' + Math.floor(1000 + Math.random() * 9000);
+          } else if (!fid.includes('#')) {
+            fid = name.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8) + '#' + fid.replace(/[^0-9A-Z]/g, '');
+          }
+          if (friendsList.some((f) => f.id === fid)) {
+            showToast('That Player ID is already in your list');
+            return;
+          }
+          friendsList.unshift({ id: fid, name, status: 'Online' });
+          writeJSON(KEYS.friends, friendsList);
+          $('inputFriendName').value = '';
+          $('inputFriendId').value = '';
+          renderFriendsUI();
+          showToast(`Added ${name} (${fid}) to Friends!`);
+        });
+
+        // Format & Mode tabs
+        $('btnFormat4v4').addEventListener('click', () => { Sound.click(); setMatchFormat('4v4'); });
+        $('btnFormat1v1').addEventListener('click', () => { Sound.click(); setMatchFormat('1v1'); });
+        $('tabSolo').addEventListener('click', () => { Sound.click(); setLobbyTab('solo'); });
+        $('tabCreateServer').addEventListener('click', () => { Sound.click(); setLobbyTab('create'); });
+        $('tabJoinServer').addEventListener('click', () => { Sound.click(); setLobbyTab('join'); });
+
+        $('selectOpponentMode').addEventListener('change', (e) => {
+          state.opponentMode = e.target.value;
+          updateTeamBLabel();
+        });
+
+        $('btnNewRoomCode').addEventListener('click', () => {
+          Sound.click();
+          if (!socket || !socket.connected) {
+            state.isOnlineRoom = false;
+            state.roomCode = genRoomCode();
+            $('generatedRoomCode').textContent = state.roomCode;
+            return showToast(`Offline room code: ${state.roomCode}`);
+          }
+          socket.emit('create_room', {
+            format: state.format,
+            teamName: $('teamAName').value.trim() || 'Team 1',
+            playerName: playerProfile.name
+          }, (res) => {
+            if (res && res.ok) {
+              state.isOnlineRoom = true;
+              state.myTeamIndex = 0;
+              state.roomCode = res.code;
+              $('generatedRoomCode').textContent = res.code;
+              showToast(`Live server room created: ${res.code}`);
+            }
+          });
+        });
+
+        $('btnCopyRoom').addEventListener('click', () => {
+          Sound.click();
+          copyText(state.roomCode, state.roomCode);
+        });
+
+        $('btnJoinRoom').addEventListener('click', () => {
+          Sound.click();
+          const code = $('inputJoinCode').value.trim().toUpperCase();
+          const side = $('selectJoinSide').value;
+          const teamIndex = side === 'same' ? 0 : 1;
+          const msg = $('joinStatusMsg');
+          if (!code || code.length < 4) {
+            msg.textContent = 'Enter a valid room code (e.g. HC-4821).';
+            msg.className = 'text-xs text-rose-400';
+            msg.classList.remove('hidden');
+            return;
+          }
+          if (!socket || !socket.connected) {
+            msg.textContent = 'Not connected to Render server yet — refresh and try again.';
+            msg.className = 'text-xs text-rose-400';
+            msg.classList.remove('hidden');
+            return;
+          }
+          socket.emit('join_room', { code, teamIndex, playerName: playerProfile.name }, (res) => {
+            if (res && res.ok) {
+              state.isOnlineRoom = true;
+              state.myTeamIndex = teamIndex;
+              state.roomCode = code;
+              state.opponentMode = 'pvp';
+              updateTeamBLabel();
+              const sideText = side === 'same' ? 'Same Team (Co-op)' : 'Opponent Team';
+              msg.textContent = `Connected to live room ${code} as ${sideText}!`;
+              msg.className = 'text-xs text-emerald-400 font-semibold';
+              msg.classList.remove('hidden');
+              showToast(`Joined live room ${code}`);
+            } else {
+              msg.textContent = res?.error || 'Room not found';
+              msg.className = 'text-xs text-rose-400';
+              msg.classList.remove('hidden');
+            }
+          });
+        });
+
+        $('btnStartMatch').addEventListener('click', () => { Sound.click(); startToss(); });
+
+        // Toss
+        $('btnCallHeads').addEventListener('click', () => handleTossCall('Heads'));
+        $('btnCallTails').addEventListener('click', () => handleTossCall('Tails'));
+        $('btnChooseBat').addEventListener('click', () => { Sound.click(); beginInningsOne('bat'); });
+        $('btnChooseBowl').addEventListener('click', () => { Sound.click(); beginInningsOne('bowl'); });
+        $('btnProceedAfterAIToss').addEventListener('click', () => { Sound.click(); beginInningsOne(state._aiTossChoice || 'bat'); });
+
+        // Fingers 1-6
+        document.querySelectorAll('#fingerButtonsGrid button').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            handleFingerClick(parseInt(btn.getAttribute('data-finger'), 10));
+          });
+        });
+
+        $('btnPvpReady').addEventListener('click', () => {
+          Sound.click();
+          const inn = curInn();
+          const bowler = inn.bowlers[inn.activeBowlerIdx];
+          state.pvpStep = 'bowler';
+          $('pvpHandoffBox').classList.add('hidden');
+          $('fingerButtonsGrid').classList.remove('hidden');
+          setFingerButtonsEnabled(true);
+          $('turnPromptTitle').textContent = `${bowler.name} (${state.teams[inn.bowlIdx].name}) — Pick Delivery (1 to 6)`;
+          $('turnPromptSub').textContent = 'Match the batter’s secret finger to bowl them OUT!';
+          $('turnRoleChip').textContent = 'BOWLER PICK';
+          $('turnRoleChip').className = 'px-2.5 py-1 rounded-lg bg-amber-500/20 text-amber-300 border border-amber-500/40 text-xs font-bold shrink-0';
+        });
+
+        // Keyboard 1-6
+        window.addEventListener('keydown', (e) => {
+          if (state.phase !== 'match' || state.animating || state.awaitingBowlerChoice) return;
+          const anyModal = ['modalRules', 'modalScorecard', 'modalProfile', 'modalFriends', 'modalBowler']
+            .some((id) => !$(id).classList.contains('hidden'));
+          if (anyModal) return;
+          if (state.opponentMode === 'pvp' && state.pvpStep === 'handoff') return;
+          if (e.key >= '1' && e.key <= '6') {
+            handleFingerClick(parseInt(e.key, 10));
+          }
+        });
+
+        // Navigation
+        $('btnStartSecondInnings').addEventListener('click', () => { Sound.click(); beginInningsTwo(); });
+        $('btnRematch').addEventListener('click', () => { Sound.click(); startToss(); });
+        const exitToLobby = () => {
+          Sound.click();
+          state.phase = 'lobby';
+          ['modalBowler', 'modalScorecard'].forEach((id) => $(id).classList.add('hidden'));
+          switchView('lobby');
+        };
+        $('btnBackToLobby').addEventListener('click', exitToLobby);
+        $('btnLobbyHome').addEventListener('click', exitToLobby);
+
+        // Mute / Rules / Scorecard
+        $('btnMute').addEventListener('click', () => {
+          Sound.muted = !Sound.muted;
+          $('btnMute').textContent = Sound.muted ? 'SFX: Off' : 'SFX: On';
+          $('btnMute').className = Sound.muted
+            ? 'px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-400 border border-slate-700 transition'
+            : 'px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-emerald-400 border border-slate-700 transition';
+        });
+
+        const openRules = () => { Sound.click(); $('modalRules').classList.remove('hidden'); };
+        $('btnRules').addEventListener('click', openRules);
+        $('btnHeroRules').addEventListener('click', openRules);
+        $('btnCloseRules').addEventListener('click', () => $('modalRules').classList.add('hidden'));
+
+        $('btnScorecard').addEventListener('click', () => {
+          Sound.click();
+          const body = $('liveScorecardBody');
+          let html = '';
+          if (state.inningsData[0]) html += buildScorecardHTML(state.inningsData[0], '1st Innings');
+          if (state.inningsData[1]) html += buildScorecardHTML(state.inningsData[1], '2nd Innings');
+          body.innerHTML = html || '<p class="text-xs text-slate-400">No balls bowled yet.</p>';
+          $('modalScorecard').classList.remove('hidden');
+        });
+        $('btnCloseScorecard').addEventListener('click', () => $('modalScorecard').classList.add('hidden'));
+
+        window.addEventListener('resize', () => Arena3D.resize());
+      }
+
+      window.onload = () => {
+        state.roomCode = genRoomCode();
+        $('generatedRoomCode').textContent = state.roomCode;
+        renderCareerStats();
+        renderProfileUI();
+        renderFriendsUI();
+        setMatchFormat('4v4');
+        wireEvents();
+        Arena3D.init();
+      };
+    })();
+  </script>
+</body>
+</html>
+
